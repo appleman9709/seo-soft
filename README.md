@@ -1,11 +1,20 @@
 # SEO Optimus AI
 
-Выполнены шаги 1–8 T00: окружение, monorepo, locked dependencies, строгие проверки,
+T00 завершен: окружение, monorepo, locked dependencies, строгие проверки,
 Compose, минимальные Next.js/FastAPI/Celery entrypoints, конфигурация, базовая миграция
 и generated OpenAPI/TypeScript client для health endpoints, Makefile и CI workflow.
 Страница показывает текущую доступность локальных зависимостей; отдельная команда
 проверяет исполнение синтетического UUID реальным worker. Бизнес-jobs — T02. Статус —
 в [Plan.md](./Plan.md) и [TASKS.md](./TASKS.md).
+
+Публичная поставка T00: [PR #23](https://github.com/appleman9709/seo-soft/pull/23),
+ветка `codex/t00-bootstrap`; main пока содержит исходную историю. Чтобы получить код:
+
+```bash
+git clone --branch codex/t00-bootstrap https://github.com/appleman9709/seo-soft.git
+cd seo-soft
+make setup
+```
 
 ## Структура
 
@@ -284,10 +293,10 @@ pnpm openapi:check
 0.17.0; web readiness вызывает его, сохраняя runtime validation неизвестного JSON,
 no-store/redirect error/timeout. Только реализованные health paths, без business endpoints.
 
-Локальная приемка шага 9 [плана](./Plan.md#411-выполнение-шага-9--итоговая-приемка-t00)
-пройдена: чистый locked setup/check, 20 integration без skips (включая recreate),
-2 Chromium e2e и остановка apps. T00 BLOCKED до выбора репозитория и зеленого
-удаленного CI run; T01 не начат.
+Приемка шага 9 [плана](./Plan.md#412-завершение-шага-9--github-ci) пройдена:
+локально 21 integration без skips с recreate/readback; на Ubuntu CI — 74 unit,
+46 Node, 4 security, 1 load, 20 integration + явно отключенный recreate и
+2 Chromium e2e/cleanup. T00 DONE; T01 не начат.
 
 Для подготовленной Colima использовать context `colima-seo-optimus` через
 `docker --context colima-seo-optimus …` или `DOCKER_CONTEXT=colima-seo-optimus`.
@@ -296,14 +305,16 @@ no-store/redirect error/timeout. Только реализованные health 
 ## CI и troubleshooting
 
 [GitHub Actions workflow](./.github/workflows/ci.yml) запускается для push/PR/manual:
-`checks` выполняет `make setup` и `make check`; `local-stack` — setup, Chromium,
-локальные миграции, integration/e2e с cleanup. Actions закреплены по полным commit SHA;
+`checks` выполняет `make setup` и `make check`; `local-stack` — setup,
+локальные миграции/integration, Chromium/e2e с cleanup. Actions закреплены по полным commit SHA;
 token contents:read, checkout persist-credentials:false, provider secrets и uploads
 credentials/logs отсутствуют. Версии Python/Node/uv/pnpm совпадают с локальными pins.
-Workflow подготовлен для ubuntu-24.04. Локальный запуск команд и actionlint не равны
-зеленому remote CI: локальный Git/remote еще не настроен, GitHub run не выполнялся.
-Подключенный GitHub содержит публичный appleman9709/seo-soft с одним .gitkeep;
-его назначение для проекта не подтверждено, исходники туда не публиковались.
+Workflow проверен на ubuntu-24.04:
+[run 46905902356](https://github.com/appleman9709/seo-soft/actions/runs/46905902356),
+оба jobs SUCCESS на code commit b3d29e8f0fffd5c2e8e6de7bd9539deba7d4197e.
+Linux-specific Redis ACL/Garage RPC permissions исправлены; host credentials
+остаются private, Garage cap_drop ALL/read-only сохранены. При отказе CI выводит
+хвост service logs с маскированием generated credentials и ACL hashes.
 
 | Симптом | Проверка и восстановление |
 |---|---|

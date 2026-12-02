@@ -145,8 +145,9 @@ Schema/client drift проверяется без перезаписи `pnpm ope
 существующие credentials/config не перезаписываются. Это не production supervisor/durable jobs.
 Playwright 1.65.1 добавлен как dev dependency для минимального реального browser smoke.
 [CI workflow](./.github/workflows/ci.yml): offline checks + local stack job, SHA-pinned
-actions, read-only token, без provider credentials. Remote CI green пока не подтвержден:
-репозиторий/remote отсутствуют; окончательная приемка T00 — шаг 9.
+actions, read-only token, без provider credentials. Remote CI подтвержден в шаге 9:
+[run 46905902356](https://github.com/appleman9709/seo-soft/actions/runs/46905902356),
+оба jobs SUCCESS, code SHA b3d29e8f0fffd5c2e8e6de7bd9539deba7d4197e.
 Next выбирает отдельный strict tsconfig для dev global route types через
 typescript.tsconfigPath; production/typegen используют основной tsconfig. Это устраняет
 duplicate LayoutProps после переключения dev → build без skipLibCheck/ignoreBuildErrors.
@@ -154,5 +155,9 @@ duplicate LayoutProps после переключения dev → build без s
 Шаг 9 T00: [port preflight](./scripts/dev.py) использует SO_REUSEADDR, чтобы
 закрытое соединение в TIME_WAIT не мешало повторному запуску; действующий listener
 дает DEV_PORT_UNAVAILABLE. [Integration regression](./tests/integration/test_local_runtime.py)
-проверяет оба случая реальным loopback TCP. Локальная приемка пройдена (20 integration,
-2 Chromium e2e/cleanup); T00 BLOCKED до подтвержденного remote и зеленого CI run.
+проверяет оба случая реальным loopback TCP. Локальная приемка пройдена (21 integration
+с recreate/readback); на Ubuntu — 20 integration/1 recreate skip и 2 Chromium e2e/cleanup.
+Redis использует private tmpfs ACL copy до официального drop UID, Garage получает
+тот же RPC key из отдельного private env-файла; cap_drop ALL/read-only сохранены.
+Исходные credentials не ротируются; source/target/env validation и негативные cases
+проверены. T00 DONE; [evidence](./Plan.md#412-завершение-шага-9--github-ci).

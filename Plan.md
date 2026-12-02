@@ -1,12 +1,12 @@
 # План реализации SEO Optimus AI
 
-Дата: 02.12.2026. Основание: спецификации версии 1.1. Статус: шаги 1–8 раздела 4.1 DONE; локальная приемка шага 9 пройдена; шаг 9 и T00 IN_PROGRESS — appleman9709/seo-soft выбран, публичная публикация разрешена, выполняется remote CI.
+Дата: 02.12.2026. Основание: спецификации версии 1.1. Статус: шаги 1–9 раздела 4.1 и T00 DONE; локальная приемка и remote CI пройдены. Следующий ID — T01 (не начат).
 
 ## 1. Основание и текущее состояние
 
 План составлен после чтения [AGENTS.md](./AGENTS.md), [PRD.md](./PRD.md), [ARCHITECTURE.md](./ARCHITECTURE.md), [DATABASE.md](./DATABASE.md), [API.md](./API.md), [SECURITY.md](./SECURITY.md), [PROMPTS.md](./PROMPTS.md), [DESIGN.md](./DESIGN.md), [ROADMAP.md](./ROADMAP.md) и [TASKS.md](./TASKS.md).
 
-При исходном осмотре обнаружены только десять исходных Markdown-документов и служебный файл macOS; затем добавлен этот план. Сейчас подготовлены окружение, monorepo, locked dependencies, Compose, web/API/worker с health, безопасная конфигурация, Alembic, generated client, Makefile и CI workflow. Финальная локальная приемка: 68 Python unit, 46 Node cases, 4 bootstrap security, 1 deterministic load, 20 integration cases без skips и 2 настоящих Chromium e2e; production build, strict checks и schema/client drift прошли. Чистая копия исходников проходит locked setup/check. Исправлена проверка портов после TIME_WAIT; приложения остановлены, Compose healthy. Локальный Git/remote отсутствует, фактический GitHub CI run не выполнен. Через подключенный GitHub найден публичный appleman9709/seo-soft с одним .gitkeep; целевое назначение не подтверждено, исходники не публиковались. Product schema/roles/RLS и полные business/security/load/evals впереди. T00 — BLOCKED по remote CI; T01–T36 TODO.
+При исходном осмотре обнаружены только десять исходных Markdown-документов и служебный файл macOS; затем добавлен этот план. Сейчас подготовлены окружение, monorepo, locked dependencies, Compose, web/API/worker с health, безопасная конфигурация, Alembic, generated client, Makefile и CI workflow. Финальные проверки: 74 Python unit, 46 Node cases, 4 bootstrap security, 1 deterministic load; локально 21 integration без skips с recreate/readback. На Ubuntu CI — 20 integration + 1 явно отключенный recreate (он пройден локально), 2 Chromium e2e и LOCAL_APPS_STOPPED; strict checks/build/drift и fresh migration успешны. Исправлены TIME_WAIT preflight и Linux-доступ Redis/Garage к private config без ротации credentials. Пользователь разрешил публичную публикацию: origin appleman9709/seo-soft, ветка codex/t00-bootstrap, PR #23. Оба jobs CI успешны на b3d29e8f0fffd5c2e8e6de7bd9539deba7d4197e (см. 4.12). T00 DONE; product schema/roles/RLS и полные business/security/load/evals впереди; T01–T36 TODO.
 
 Первичная проверка внутри песочницы выявила ограничения, которые уточнены повторной проверкой вне песочницы (см. раздел 4.3):
 
@@ -14,7 +14,7 @@
 - Ошибки `python3`, `make`, `git` и `xcode-select` внутри песочницы не подтвердили отсутствие Developer Tools на компьютере. Вне песочницы эти инструменты работают; переустановка Developer Tools не потребовалась.
 - История Git не проверялась: локальный каталог Git отсутствует, инициализация в шагах 1–3 не проводилась.
 
-Завершены шаги 1–8 раздела 4.1 и локальная часть шага 9. Результаты и ошибки — в разделах 4.3–4.11; статус T00 и evidence — в [TASKS.md](./TASKS.md). Следующее действие — завершить шаг 9 фактическим удаленным CI run после выбора репозитория.
+Завершены шаги 1–9 раздела 4.1. Результаты и ошибки — в разделах 4.3–4.12; статус T00 и evidence — в [TASKS.md](./TASKS.md). Следующий ID — T01, отдельная задача auth/tenant boundaries.
 
 ## 2. Цель и границы поставки
 
@@ -35,7 +35,7 @@
 7. По умолчанию использовать явно помеченные синтетические fixtures/mock, нулевой платный бюджет и выключенные новые платные интеграции и CMS writes. В production — только наблюдаемые данные; missing остается null/unknown.
 8. Live-smoke проводить только с разрешением, тестовым бюджетом и `LIVE_PROVIDER_TESTS=1`; доступы, цены и возможности проверять по актуальной официальной документации и capability tests. Исходное планирование внешние API не использовало; подготовка окружения включает загрузку инструментов и тестового контейнерного образа, без live SEO/LLM/GSC/CMS-интеграций.
 
-## 4. Ближайшая задача: T00 — bootstrap
+## 4. T00 — bootstrap: реализация и приемка
 
 Цель T00: воспроизводимый локальный каркас с работающими web/API/worker, инфраструктурой и проверками. Бизнес-функции T01+ не включать.
 
@@ -51,7 +51,7 @@
 | 6 | Подготовить конфигурацию и безопасный пример переменных окружения | Секреты не включены; ошибочная конфигурация отклоняется; платные вызовы и writes отключены | DONE, 01.12.2026; см. 4.8 |
 | 7 | Подготовить Alembic и генерацию OpenAPI/TypeScript client для доступных API | Базовая миграция и схема воспроизводимы; модели identity и jobs остаются задачами T01/T02 | DONE, 02.12.2026; см. 4.9 |
 | 8 | Реализовать Makefile и CI lint/typecheck/test; описать setup и troubleshooting | Команды выполняют реальные проверки, ошибки приводят к ненулевому exit code | DONE, 02.12.2026; см. 4.10 |
-| 9 | Пройти приемку T00 и внести дату, статус, результаты и ограничения в [TASKS.md](./TASKS.md) | DONE допустим только при выполнении обязательной приемки | IN_PROGRESS, 02.12.2026; remote подтвержден, выполняется CI; см. 4.11–4.12 |
+| 9 | Пройти приемку T00 и внести дату, статус, результаты и ограничения в [TASKS.md](./TASKS.md) | DONE допустим только при выполнении обязательной приемки | DONE, 02.12.2026; local + remote CI SUCCESS, см. 4.11–4.12 |
 
 Структура каталогов создана в шаге 2; runtime-функции добавляются в последующих шагах:
 
@@ -84,7 +84,7 @@ make test-load
 make openapi
 ```
 
-Все эти команды реализованы и проверены локально в шаге 8. Они проверяют имеющийся каркас; будущие бизнес-сценарии добавляются в соответствующих задачах. Отсутствие бизнес-тестов не засчитывать как прохождение будущей приемки. CI workflow подготовлен и проверен actionlint; удаленный run остается обязательным gate полной приемки T00.
+Все эти команды реализованы и проверены локально в шаге 8. Они проверяют имеющийся каркас; будущие бизнес-сценарии добавляются в соответствующих задачах. Отсутствие бизнес-тестов не засчитывать как прохождение будущей приемки. CI workflow проверен actionlint и реальным успешным Ubuntu run в шаге 9 (4.12); gate T00 закрыт.
 
 Обязательные доказательства T00:
 
@@ -723,7 +723,7 @@ acceptance. Volumes/credentials сохранены, live providers/CMS/paid call
 
 ### 4.11. Выполнение шага 9 — итоговая приемка T00
 
-Дата: 02.12.2026. Исполнитель: Codex. Локальная часть приемки пройдена.
+Дата: 02.12.2026. Исполнитель: Codex. Исторический результат первого запуска шага 9; последующее закрытие blocker — в 4.12. Локальная часть приемки пройдена.
 Статус шага 9 и T00: **BLOCKED** — требуется целевой GitHub-репозиторий
 и фактический зеленый CI. Обязательное условие не ослаблено; T01 не начат.
 
@@ -789,8 +789,8 @@ CI blocker и точное условие завершения:
 ### 4.12. Завершение шага 9 — GitHub CI
 
 Дата: 02.12.2026. Пользователь выбрал [appleman9709/seo-soft](https://github.com/appleman9709/seo-soft)
-и явно разрешил публичное размещение кода. Блокер выбора remote снят; T00 и шаг 9
-снова IN_PROGRESS до фактического зеленого CI. Результаты 4.11 сохраняют историю
+и явно разрешил публичное размещение кода. Итог: **шаг 9 и T00 DONE** после зеленого CI.
+В начале запуска T00 вернулся в IN_PROGRESS. Результаты 4.11 сохраняют историю
 предыдущего запуска, где согласованного remote еще не было.
 
 Локальный Git и origin созданы; история main прочитана без изменения исходников.
@@ -827,6 +827,35 @@ read-only filesystem сохранены, никаких дополнительн
 4 security (0.20 s), 1 load (0.14 s), strict checks/build/drift. Повтор CI впереди.
 После изменения Garage локальный integration с recreate/readback: **21 passed,
 0 skipped, 39.98 s**; исходный RPC key и данные существующих volumes сохранены.
+
+Итоговое acceptance evidence, 02.12.2026:
+
+| Gate | Фактический результат |
+|---|---|
+| Проверенный code commit | [b3d29e8f0fffd5c2e8e6de7bd9539deba7d4197e](https://github.com/appleman9709/seo-soft/commit/b3d29e8f0fffd5c2e8e6de7bd9539deba7d4197e) |
+| GitHub CI | [run 46905902356](https://github.com/appleman9709/seo-soft/actions/runs/46905902356), pull_request, completed/success, 02.12.2026 14:46:55 UTC; head_sha совпадает с code commit |
+| `checks` | SUCCESS, job 143547863966: clean locked setup, Ruff/format, mypy 35 files, ESLint/strict TS, **74 unit (6.39 s)**, **46 Node**, **4 security (0.50 s)**, **1 load (0.34 s)**, OPENAPI_AND_CLIENT_CURRENT, production build |
+| `local-stack` | SUCCESS, job 143548793000: три сервиса healthy, MIGRATION_OK, **20 integration passed + 1 skipped (36.28 s)**, **2 Chromium e2e passed (5.4 s)**, LOCAL_APPS_STOPPED, Compose cleanup SUCCESS |
+| Единственный CI skip | Recreate требует RUN_LOCAL_INFRA_RECREATE=1. Он отдельно пройден локально вместе со всеми остальными cases: **21 passed, 0 skipped (39.98 s)**; это не непроверенная приемка |
+| Миграции | Fresh UUID DB, repeat/preexisting extensions/rollback recovery/unknown revision/denied probe прошли; upgrade previous N/A для первой ревизии |
+| Сохранность конфигурации | Повторный setup после Linux-исправлений: SETUP_IDEMPOTENT; SHA snapshots .env и всех исходных/производных credentials совпали, CONFIG_AND_CREDENTIALS_UNCHANGED |
+| Публикация | [PR #23](https://github.com/appleman9709/seo-soft/pull/23), codex/t00-bootstrap → main; Git initialized, origin/tracking настроены. Main сохранен, merge не выполнялся |
+
+Обе ошибки Linux CI исправлены и закрыты успешным полным run. Правила проверок,
+host file permissions, Garage cap_drop ALL/read-only, feature flags и нулевой бюджет
+не ослаблялись. В публичный Git не включены .env, .data, node_modules, caches,
+build output или credential values; исходные lockfiles/dependency versions/API/client/DB
+schema не менялись. Диагностические service logs маскируют сгенерированные secrets.
+
+Изменения текущего продолжения: [Compose](./infra/compose/compose.yaml),
+[Redis config](./infra/compose/redis.conf)/[entrypoint](./infra/compose/redis-entrypoint.sh),
+[Garage config](./infra/compose/garage.toml), [bootstrap](./scripts/init_local_infra.py),
+[unit](./tests/unit/test_local_commands.py)/[infra regression](./tests/integration/test_local_infra.py),
+[workflow](./.github/workflows/ci.yml), README/infra/scripts/tests docs,
+[SECURITY](./SECURITY.md), [ARCHITECTURE](./ARCHITECTURE.md), этот план и [TASKS](./TASKS.md).
+После code acceptance обновляется только документация, без изменения runtime/contracts.
+Следующий ID — **T01**; он не начат в этом запуске. Полные product/tenant/SSRF/CMS/axe/SLO
+gates остаются в своих задачах и не засчитываются как выполненные bootstrap smoke.
 
 ## 5. Этапы реализации и условия перехода
 
@@ -930,4 +959,4 @@ read-only filesystem сохранены, никаких дополнительн
 
 После каждого Txx обновлять шаблон статуса в [TASKS.md](./TASKS.md): status, owner, даты, acceptance evidence, измененные файлы, ограничения и следующая зависимость. При незакрытой обязательной приемке задача остается IN_PROGRESS или BLOCKED с объяснением; готовность отдельных частей не равна DONE.
 
-**Шаги 1–8 раздела 4.1 — DONE; шаг 9 и T00 — BLOCKED по remote CI.** Локальная приемка пройдена; результаты, проверки и ошибки отражены в 4.3–4.11. Чистая установка, 20 integration без skips, 2 Chromium e2e/cleanup, strict checks/build/drift подтверждены. Следующее действие — подтвердить целевой репозиторий, выполнить CI и записать commit/run evidence. T01 остается TODO до полной приемки T00.
+**Шаги 1–9 раздела 4.1 и T00 — DONE, 02.12.2026.** Локальная приемка и оба jobs remote CI пройдены; SHA/run, проверки, исправления и ограничения отражены в 4.3–4.12. Следующий ID — **T01 (auth/tenant boundaries)**, статус TODO. Публикация выполнена в отдельную ветку с PR #23; main не изменен. T01 в этом запуске не начинался.

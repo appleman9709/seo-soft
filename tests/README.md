@@ -94,7 +94,8 @@ Playwright запускает supervisor напрямую через locked `.ve
 checks; [load](./load/test_bootstrap_load.py): 200 concurrent ready/failure checks и recovery,
 402 probe calls с semaphore=8. Это не tenant/SSRF/CMS acceptance и не throughput/SLO benchmark.
 
-CI workflow запускает те же Make targets; его фактический remote run остается gate T00.
+CI workflow запускает те же Make targets; gate T00 закрыт
+[успешным run 46905902356](https://github.com/appleman9709/seo-soft/actions/runs/46905902356).
 
 Шаг 9: итоговая локальная приемка — 20 integration без skips при
 `RUN_LOCAL_INFRA_RECREATE=1 make test-integration`, затем 2 Chromium e2e и
@@ -104,3 +105,12 @@ LOCAL_APPS_STOPPED. В [runtime suite](./integration/test_local_runtime.py) до
 одинаковый SO_REUSEADDR preflight; существующий процесс не останавливается.
 Чистый source snapshot прошел locked setup/check; подробные команды, результаты,
 первоначальный e2e startup failure и CI blocker — [Plan.md](../Plan.md#411-выполнение-шага-9--итоговая-приемка-t00).
+
+Продолжение шага 9: Linux CI выявил private file ownership у Redis/Garage.
+Добавлены 1 infra regression (ACL owner/mode/readability после drop capabilities)
+и 6 synthetic unit cases (RPC env derivation, idempotency, invalid source/permissions,
+symlink и запрет overwrite). Итог: **74 unit, 46 Node**, локально **21 integration
+без skips** с recreate; Ubuntu CI **20 integration/1 recreate skip**, **2 e2e**,
+4 security/1 load, строгие checks/build/drift — passed. Единственный skip пройден
+локально отдельным явным флагом. Логи/команды/errors/final evidence —
+[Plan.md](../Plan.md#412-завершение-шага-9--github-ci).
