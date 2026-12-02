@@ -1,0 +1,94 @@
+name: seo-optimus-local
+
+x-service: &service
+  restart: unless-stopped
+  networks: [backend]
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options:
+      max-size: 5m
+      max-file: "2"
+
+services:
+  postgres:
+    <<: *service
+    image: pgvector/pgvector:0.8.7-pg17-bookworm@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+    environment:
+      POSTGRES_DB: seo_optimus
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    secrets: [postgres_password]
+    ports: ["127.0.0.1:${SEO_POSTGRES_PORT:-15432}:5432"]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    shm_size: 128m
+    mem_limit: 768m
+    cpus: 1.0
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U postgres -d seo_optimus && test "$$(psql -U postgres -d seo_optimus -Atqc "SELECT 1")" = 1']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
+
+  redis:
+    <<: *service
+    image: redis:8.2.11-alpine@sha256:da23c2478319ceb4903857d77a2fd7aa5137d9e9d4c8165dafbacedac6403e95
+    entrypoint: [/bin/sh, /usr/local/bin/seo-redis-entrypoint.sh]
+    command: [redis-server, /usr/local/etc/redis/redis.conf]
+    secrets: [redis_password, redis_acl]
+    ports: ["127.0.0.1:${SEO_REDIS_PORT:-16379}:6379"]
+    volumes:
+      - redis_data:/data
+      - ./redis.conf:/usr/local/etc/redis/redis.conf:ro
+      - ./redis-entrypoint.sh:/usr/local/bin/seo-redis-entrypoint.sh:ro
+    tmpfs:
+      - /run/seo-redis:rw,noexec,nosuid,nodev,size=1m,mode=0700
+    mem_limit: 192m
+    cpus: 0.5
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$$(cat /run/secrets/redis_password)" redis-cli --no-auth-warning ping | grep -qx PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  storage:
+    <<: *service
+    image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+    command: [/garage, server, --single-node, --default-bucket]
+    env_file:
+      - ../../.data/compose/garage.env
+      - ../../.data/compose/garage-rpc.env
+    ports: ["127.0.0.1:${SEO_STORAGE_PORT:-13900}:3900"]
+    volumes:
+      - garage_data:/var/lib/garage
+      - ./garage.toml:/etc/garage.toml:ro
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 512m
+    cpus: 1.0
+    healthcheck:
+      test: [CMD, /garage, bucket, info, seo-optimus-local]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
+
+networks:
+  backend:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  garage_data:
+
+secrets:
+  postgres_password:
+    file: ../../.data/compose/postgres_password
+  redis_password:
+    file: ../../.data/compose/redis_password
+  redis_acl:
+    file: ../../.data/compose/redis.acl

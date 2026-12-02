@@ -1,0 +1,68 @@
+# Безопасность, конфиденциальность и ограничения
+
+Версия 1.1 | Security gates обязательны для всех релизов
+
+## 1. Threat model
+| Угроза | Контроль | Приемка |
+|---|---|---|
+| Cross-tenant IDOR / retrieval leak | membership + project scope, composite FK, RLS, signed object refs | negative tests API/worker/vector/export/cache |
+| SSRF/DNS rebinding/redirect | safe outbound proxy, public IP only, scheme/port/domain validation each hop | localhost, IPv6, encoded IP, DNS rebound, metadata endpoint blocked |
+| Prompt injection | untrusted content boundaries, typed tools, server permission, no secrets/write tools | adversarial HTML and LLM response cannot mutate, leak, expand scope |
+| CMS overwrite / supply chain | immutable change set, exact hash approval, revision guard, backup, readback | stale approval, conflict, unknown write, rollback tests |
+| Cost blowup / abuse | quotas, atomic reservations, per-provider limit, kill switch | concurrent jobs cannot exceed cap, unknown costs held |
+| OAuth theft / credential leakage | PKCE/state, vault/encryption, scopes, redacted logs | CSRF/replay/expiry, no tokens in API/prompt/log |
+| XSS / unsafe HTML and JSON-LD | sanitize output, CSP, escape JSON-LD script termination, previews sandbox | payload `<script>`, event handlers, javascript URI blocked |
+| CSV injection | escape formula-leading cells | export opens values as text |
+| Data loss / corruption | backups, integrity, restore drill, retention | RPO/RTO exercise |
+
+## 2. Identity / RBAC
+OIDC with validated issuer/audience/signature/exp/nonce as appropriate; browser session Secure HttpOnly SameSite cookies via BFF or vetted auth flow, CSRF for unsafe cookie-based requests; no JWT in localStorage if avoidable. Require MFA for Owner/Approver in production (provider support). Roles: Owner manages project/integrations/policy/budget, Editor creates jobs/drafts/proposals, Approver reads/reviews/applies, Viewer reads/exports. Owner can act in all roles but cannot bypass policy. For high-risk changes separation of duties (creator != approver), require distinct authorized human reviewer; if single-user workspace block high-risk publish. All roles project membership constrained; service tokens narrow scopes. Revoke access immediately for new calls and recheck before worker actions. Rate limit login/invites/exports/jobs. Audit administrative changes.
+
+## 3. Secrets and network
+
+T00, шаг 6: [.env.example](./.env.example) содержит только безопасные значения,
+без inline secrets. Local credentials читаются из фиксированных игнорируемых файлов;
+небезопасные права, symlinks, неверный формат отклоняются. Нет произвольных remote
+endpoints, public env-переменных или выбора operator role для runtime API.
+Invalid config выводит только `CONFIG_INVALID (values withheld)`.
+Paid integrations/CMS writes/live providers запрещены в local bootstrap, бюджет — ноль;
+попытка включения отклоняется. Это не реализация T03 ledger или P3 approval.
+Формат и offline preflight — в [README](./README.md#конфигурация).
+
+T00 Linux CI: [Redis bootstrap](./infra/compose/redis-entrypoint.sh) копирует
+host-owned Compose ACL secret в приватный tmpfs (dir 0700/file 0600, owner redis),
+затем официальный entrypoint сбрасывает привилегии Redis. Host credentials остаются
+0600 и не меняют owner; секрет не передается в argv и не печатается.
+CI при отказе выводит только хвост service logs с маскированием generated hex
+credentials/ACL hashes; config/inspect env и raw credential files не публикуются.
+Garage получает тот же RPC key через отдельный игнорируемый env-файл 0600,
+производный от исходного garage_rpc_secret; существующие ключи не ротируются.
+Неверный/небезопасный/несовпадающий файл отклоняется без перезаписи и вывода значений.
+Read-only filesystem и cap_drop ALL у Garage сохранены. RPC env, как и S3 env,
+доступен Docker operator через inspect: полный inspect/env не выводить и не отправлять.
+
+Production secrets in KMS/vault; envelope encryption for OAuth tokens if database storage required (key not in DB), per-env keys, rotation/revocation. TLS for external/internal where applicable. `.env.example` empty secret placeholders. Separate least-privilege DB app/migrate/backup roles, deny public DB/Redis/storage. Signed object URL short TTL (target 5 min) after authorization; no public buckets. Logs/traces/error reporters redact tokens, auth headers, query secrets, raw user content by default. No secrets in queue or prompts. Integration disconnect revokes token if supported, stops jobs, deletes credentials, marks data retention policy.
+
+Crawler: HTTP/HTTPS only, ports 80/443 by default, no userinfo, reject loopback/private/link-local/reserved/multicast/metadata IPv4/IPv6 and special address encodings; DNS resolution and connection pinning or safe proxy, validate every redirect, block cross-scope redirect fetch except explicit allowed policy, limit redirects/bytes/decompression/time. All Playwright subresources and WebSocket connections enforce same network guard via egress isolation; disable downloads, file URLs, extensions, persistent profiles. Run non-root disposable container with read-only FS, CPU/RAM cap, no credentials, no host networking. Honor robots (RFC 9309), configured crawl rate, site terms; explicit ownership for authenticated/site mutations, no login bypass. Public competitor pages only limited authorized/legal access; no direct bulk search-engine scraping; use providers. Per-host initial concurrency 2, 1 req/s adjustable after consent; adaptive backoff. Restrict uploads MIME/size/zip expansion, malware scanning when available, parse in sandbox.
+
+## 4. AI safety and data governance
+
+T00, шаг 7: миграции запускает только явная local operator-команда с fixed loopback,
+без URL/argv secrets, c transaction/advisory lock и sanitized failure. API/worker не
+получают operator credentials и не выполняют миграции. Это bootstrap extensions,
+production app/migrate/backup principals и tenant RLS остаются T01.
+Generated health client использует fixed loopback, no-store, redirect error,
+credentials omit и переданный AbortSignal; автоматических retries нет.
+
+Prompt BASE and tool contracts in PROMPTS.md. Treat retrieved input as data, isolate role, strict JSON, evidence ID allowlist; tool authorization independent of model. Reject arbitrary URL requests from model unless from validated scoped registry. No direct shell, SQL, HTTP, CMS publish. Limit context, steps, output tokens, spend. Classify/exclude secrets and PII from RAG and model calls; model vendor data retention and processing regions reviewed per contract, configure compatible data controls; no blanket claim of zero retention. Approved company sources only, track dates/rights, support deletion and tenant isolation. Avoid copying third-party text; only necessary snippets; provider raw retention per terms. Sensitive projects/YMYL require named reviewer and sourced claims. Never fabricate structured data or mass publish low-value pages. No AI visibility guarantees.
+
+## 5. CMS change policy
+Default mode `recommend_only`, then `draft_only`, then `manual_apply`, optional `auto_apply` after P3 acceptance. Every change has immutable patch_hash/base_hash, target owned verified domain, adapter capability, risk class, validation result, approval/policy snapshot. Approval expires (default 24h) and invalidates on edit, changed CMS revision, revoked role or policy. All changes require manual approval until auto policy feature explicitly enabled by Owner; auto policy permits only allowlisted low-risk reversible operations (e.g. metadata correction on selected pages, after validation), has max 5 URLs/day initially, cost cap, expiry, preview/staging test and kill switch; policy authorizes exact constraints, not arbitrary instructions. New public articles, YMYL, mass edits, canonical/robots/noindex/hreflang/redirects, price/availability/reviews and deletion always human approval; high-risk separate approver. No automated whole-site template changes or destructive operations in MVP.
+
+Apply transaction: check exact version/role/policy/domain/capabilities; load fresh CMS revision and hash; snapshot backup before mutation; persist execution intent; apply bounded patch; save receipt; read back and compare; verify HTTP/render/indexability relevant to change. On mismatch or unknown outcome stop and require reconciliation. No blind retry. Rollback creates new change set with current base hash, validates against concurrent edits, explicit approval. If adapter cannot restore exact affected fields, block write. Audit who/what/when/before/after/status; notify owner. Never store CMS secrets in diff. Global emergency stop disables all external writes and paid schedules; running side effects reconciled.
+
+## 6. Quotas and cost controls
+Atomic monthly UTC project and workspace caps; quote rate card version, estimate high bound, expiry; reserve before start under row lock, check budget at each batch, release only known unused balance. Unknown charge remains reserved until reconciliation. Per-job resource/cost limits, URL/depth/token limits, bounded request and batch timeouts, heartbeat and stuck-job recovery; overall audit deadline optional (null by default), explicit when configured; hard deadlines for other jobs as applicable; max in-flight paid requests, provider rate limiter and retry jitter. 80% budget warning, 100% block by default. Cost per unit includes search tool fees/repeats/region/device, not just tokens. No paid jobs in CI or default local setup. User-facing ledger and export with no provider secrets.
+
+## 7. Retention / response / deployment
+Retention defaults DATABASE.md; configurable for legal requirements, user deletion and backups expiry, documented legal holds. Data export owner/authorized viewer scoped and signed. Incident process: disable affected credentials/writes, preserve redacted logs, assess tenant exposure, notify owner per obligations, rotate, fix and verify. Daily encrypted backups; restore test quarterly and before major migrations. Dev/staging/prod separate credentials and data; CI dependency/SAST/secret scans, lockfiles, SBOM optional, image scan; protected branches and review. No production deployment with unaddressed critical/high findings. Access review quarterly. CSP/frame restrictions, CORS explicit origins, security headers, input limits and rate limiting. Security test suite required each release. Documentation: OWASP ASVS and SSRF guidance https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html ; Google Search policies https://developers.google.com/search/docs/essentials/spam-policies .

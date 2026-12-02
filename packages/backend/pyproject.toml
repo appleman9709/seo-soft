@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "seo-optimus-backend"
+version = "0.0.0"
+description = "Shared backend package for SEO Optimus AI (scaffold)."
+requires-python = ">=3.13,<3.16"
+dependencies = [
+    "pydantic==2.14.4",
+    "psycopg[binary]==3.3.9",
+    "redis==8.2.0",
+    "boto3==1.44.15",
+]
+classifiers = ["Private :: Do Not Upload"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

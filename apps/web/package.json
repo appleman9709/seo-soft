@@ -1,0 +1,19 @@
+{
+  "name": "@seo-optimus/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node run-next.mjs dev",
+    "test": "node --test src/lib/health.test.ts src/lib/config.test.ts",
+    "typecheck": "next typegen && tsc --project tsconfig.json --noEmit",
+    "build": "next build",
+    "start": "node run-next.mjs start"
+  },
+  "dependencies": {
+    "@seo-optimus/contracts": "workspace:*",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

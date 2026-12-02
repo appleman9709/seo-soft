@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOCKER_CONTEXT: default
+  NEXT_TELEMETRY_DISABLED: "1"
+  LIVE_PROVIDER_TESTS: "0"
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: "0.13.10"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: "12.23.0"
+          run_install: false
+      - run: make setup
+      - run: make check
+
+  local-stack:
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: "0.13.10"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: "12.23.0"
+          run_install: false
+      - run: make setup
+      - run: make infra-up
+      - run: make migrate
+      - run: make test-integration
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: make test-e2e
+      - name: Sanitized service diagnostics
+        if: failure()
+        run: |
+          uv run --locked --all-packages python - <<'PY'
+          import re
+          import subprocess
+          result = subprocess.run(
+              ["docker", "compose", "--env-file", ".env", "-f",
+               "infra/compose/compose.yaml", "logs", "--no-color", "--tail", "40"],
+              capture_output=True, text=True, timeout=20,
+          )
+          # Bootstrap credentials and ACL hashes are random lowercase hex.
+          print(re.sub(r"\b(?:GK)?[0-9a-f]{32,}\b", "[REDACTED]",
+                       result.stdout + result.stderr))
+          PY
+      - name: Stop disposable runner services
+        if: always()
+        run: |
+          if [ -f .env ] && [ -f .data/compose/garage.env ]; then
+            docker compose --env-file .env -f infra/compose/compose.yaml stop
+          fi
