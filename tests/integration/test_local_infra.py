@@ -189,6 +189,23 @@ def test_redis_requires_authentication() -> None:
         assert expected in denied.stdout + denied.stderr
 
 
+def test_redis_acl_is_private_and_readable_after_privilege_drop() -> None:
+    output = compose(
+        "exec",
+        "-T",
+        "redis",
+        "sh",
+        "-ec",
+        'test "$(stat -c %u /run/seo-redis/users.acl)" = "$(id -u redis)"; '
+        'test "$(stat -c %a /run/seo-redis/users.acl)" = 600; '
+        'test "$(stat -c %a /run/seo-redis)" = 700; '
+        "/bin/setpriv --reuid redis --regid redis --clear-groups "
+        "--bounding-set=-all test -r /run/seo-redis/users.acl; "
+        "echo PRIVATE_ACL_READABLE",
+    )
+    assert output == "PRIVATE_ACL_READABLE"
+
+
 def test_s3_object_readback_and_private_bucket() -> None:
     key = f"fixtures/t00/{uuid4().hex}"
     try:

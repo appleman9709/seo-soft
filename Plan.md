@@ -799,6 +799,21 @@ CI blocker и точное условие завершения:
 локальные config/credentials/build/cache исключаются по gitignore и проверяются
 до передачи GitHub. Результат CI еще не подтвержден; DONE не заявляется.
 
+Опубликован bootstrap commit `1c830ef335c4f02b6aa7977ab41a35a4304c9ec1`,
+открыт [PR #23](https://github.com/appleman9709/seo-soft/pull/23).
+[Первый run](https://github.com/appleman9709/seo-soft/actions/runs/46901171880):
+`checks` SUCCESS (68 unit, 46 Node, 4 security, 1 load, strict checks/build/drift),
+`local-stack` FAILURE на `make infra-up`: Redis unhealthy. Миграция/runtime/e2e
+не выполнялись. Лог не содержал raw Redis startup cause; native Linux permissions
+для host-owned 0600 ACL после drop UID определены как вероятная причина.
+
+Добавлен private tmpfs ACL bootstrap с сохранением host permissions и официального
+privilege drop; новый integration case проверяет owner/mode/readability при
+сброшенных capabilities. Локально после исправления: **21 passed, 0 skipped,
+40.66 s**, включая recreate/readback. Ruff нового test и shellcheck entrypoint passed.
+В CI установка Chromium перенесена после integration; при отказе добавлен хвост
+service logs с маскированием generated credentials/ACL hashes. Повтор CI впереди.
+
 ## 5. Этапы реализации и условия перехода
 
 Оценки взяты из [ROADMAP.md](./ROADMAP.md): для одного опытного разработчика с Codex, без календарных обязательств. Последовательный диапазон — 17–31 неделя; уточнять после T00 и первых измерений. Возможность независимых ветвей ниже описывает зависимости, а не поручение запускать несколько агентов.

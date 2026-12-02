@@ -29,6 +29,13 @@ Paid integrations/CMS writes/live providers запрещены в local bootstra
 попытка включения отклоняется. Это не реализация T03 ledger или P3 approval.
 Формат и offline preflight — в [README](./README.md#конфигурация).
 
+T00 Linux CI: [Redis bootstrap](./infra/compose/redis-entrypoint.sh) копирует
+host-owned Compose ACL secret в приватный tmpfs (dir 0700/file 0600, owner redis),
+затем официальный entrypoint сбрасывает привилегии Redis. Host credentials остаются
+0600 и не меняют owner; секрет не передается в argv и не печатается.
+CI при отказе выводит только хвост service logs с маскированием generated hex
+credentials/ACL hashes; config/inspect env и raw credential files не публикуются.
+
 Production secrets in KMS/vault; envelope encryption for OAuth tokens if database storage required (key not in DB), per-env keys, rotation/revocation. TLS for external/internal where applicable. `.env.example` empty secret placeholders. Separate least-privilege DB app/migrate/backup roles, deny public DB/Redis/storage. Signed object URL short TTL (target 5 min) after authorization; no public buckets. Logs/traces/error reporters redact tokens, auth headers, query secrets, raw user content by default. No secrets in queue or prompts. Integration disconnect revokes token if supported, stops jobs, deletes credentials, marks data retention policy.
 
 Crawler: HTTP/HTTPS only, ports 80/443 by default, no userinfo, reject loopback/private/link-local/reserved/multicast/metadata IPv4/IPv6 and special address encodings; DNS resolution and connection pinning or safe proxy, validate every redirect, block cross-scope redirect fetch except explicit allowed policy, limit redirects/bytes/decompression/time. All Playwright subresources and WebSocket connections enforce same network guard via egress isolation; disable downloads, file URLs, extensions, persistent profiles. Run non-root disposable container with read-only FS, CPU/RAM cap, no credentials, no host networking. Honor robots (RFC 9309), configured crawl rate, site terms; explicit ownership for authenticated/site mutations, no login bypass. Public competitor pages only limited authorized/legal access; no direct bulk search-engine scraping; use providers. Per-host initial concurrency 2, 1 req/s adjustable after consent; adaptive backoff. Restrict uploads MIME/size/zip expansion, malware scanning when available, parse in sandbox.

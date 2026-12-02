@@ -82,6 +82,12 @@ DOCKER_CONTEXT=colima-seo-optimus RUN_LOCAL_INFRA_TESTS=1 RUN_LOCAL_INFRA_RECREA
 
 ## Хранилище и границы
 
+На native Linux Compose file secrets сохраняют UID владельца host-файла.
+[Redis entrypoint](./compose/redis-entrypoint.sh) перед privilege drop копирует
+ACL в приватный tmpfs `/run/seo-redis` (0700/0600, owner redis), затем вызывает
+официальный entrypoint. Это не меняет host credentials/права и не пишет secrets
+в Redis data volume. Integration проверяет чтение ACL после сброса capabilities.
+
 S3: region `garage`, path-style addressing, private bucket `seo-optimus-local`.
 Access/secret key находятся в `.data/compose/garage.env`; не коммитить и не копировать
 их в prompt/logs. Public website и admin HTTP отключены, RPC слушает только loopback

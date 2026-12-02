@@ -63,11 +63,26 @@ jobs:
           version: "12.23.0"
           run_install: false
       - run: make setup
-      - run: pnpm exec playwright install --with-deps chromium
       - run: make infra-up
       - run: make migrate
       - run: make test-integration
+      - run: pnpm exec playwright install --with-deps chromium
       - run: make test-e2e
+      - name: Sanitized service diagnostics
+        if: failure()
+        run: |
+          uv run --locked --all-packages python - <<'PY'
+          import re
+          import subprocess
+          result = subprocess.run(
+              ["docker", "compose", "--env-file", ".env", "-f",
+               "infra/compose/compose.yaml", "logs", "--no-color", "--tail", "40"],
+              capture_output=True, text=True, timeout=20,
+          )
+          # Bootstrap credentials and ACL hashes are random lowercase hex.
+          print(re.sub(r"\b(?:GK)?[0-9a-f]{32,}\b", "[REDACTED]",
+                       result.stdout + result.stderr))
+          PY
       - name: Stop disposable runner services
         if: always()
         run: |
