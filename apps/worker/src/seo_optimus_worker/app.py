@@ -1,0 +1,41 @@
+"""Only a local, synthetic queue roundtrip. No business jobs or provider tools."""
+
+from urllib.parse import quote
+from uuid import UUID
+
+from celery import Celery
+
+from seo_optimus_backend.local import BOOTSTRAP_QUEUE, LocalServices
+
+
+def create_celery(settings: LocalServices | None = None) -> Celery:
+    settings = settings or LocalServices()
+    password = quote(settings.redis_password(), safe="")
+    app = Celery(
+        "seo_optimus_bootstrap",
+        broker=f"redis://:{password}@127.0.0.1:{settings.config.redis_port}/1",
+        backend=f"redis://:{password}@127.0.0.1:{settings.config.redis_port}/2",
+    )
+    app.conf.update(
+        task_default_queue=BOOTSTRAP_QUEUE,
+        task_serializer="json",
+        result_serializer="json",
+        accept_content=["json"],
+        result_accept_content=["json"],
+        result_expires=60,
+        task_publish_retry=False,
+        broker_connection_timeout=1,
+        broker_connection_retry_on_startup=False,
+        worker_prefetch_multiplier=1,
+        broker_transport_options={"socket_connect_timeout": 1, "socket_timeout": 1},
+        redis_socket_connect_timeout=1,
+        redis_socket_timeout=1,
+        timezone="UTC",
+        enable_utc=True,
+    )
+
+    @app.task(name="bootstrap.echo", serializer="json")
+    def echo(nonce: str) -> str:
+        return str(UUID(nonce, version=4))
+
+    return app

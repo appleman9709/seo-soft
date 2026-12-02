@@ -1,0 +1,139 @@
+# Модель данных SEO Optimus AI
+
+Версия 1.1 | PostgreSQL + pgvector | Проект логической схемы и миграций, не готовая SQL-миграция
+
+T00, шаг 5 (01.12.2026): [init_local_probe.py](./scripts/init_local_probe.py) создает
+локальную login role `seo_optimus_probe`: NOSUPERUSER, NOBYPASSRLS, NOCREATEDB,
+NOCREATEROLE, NOINHERIT, NOREPLICATION; GRANT CONNECT на `seo_optimus`. Только SELECT 1
+в readiness; CREATE TABLE в public запрещен (integration negative case).
+Стандартные PUBLIC privileges, включая TEMP, не меняются: это не утверждение
+«только CONNECT» и не замена tenant policies. Пароль локальный в ignored файле 0600,
+повторный setup не ротирует его. Operator password читает только setup, не API/worker.
+Это local operator bootstrap без прикладной схемы. Шаг 7 (02.12.2026) добавляет
+[Alembic](./infra/migrations/alembic.ini) и [0001_bootstrap](./infra/migrations/versions/0001_bootstrap.py):
+pgcrypto/vector в public и служебную `alembic_version`. Product tables отсутствуют;
+identity, app/migrate/backup roles и RLS — T01, jobs — T02.
+Миграцию запускает только [local operator CLI](./scripts/migrate_local.py); API/worker
+продолжают использовать probe role, operator password им не передается. Это локальное
+исключение bootstrap для установки extensions; production migration principal не реализован.
+Транзакция/advisory lock сериализуют команды; unknown revision/DDL failure дают rollback.
+Downgrade ниже первой ревизии запрещен: нельзя удалять extensions, существовавшие до нее.
+Fresh migration, повторный upgrade, preservation и rollback/recovery проверяются на
+UUID-БД из template0 с cleanup; previous revision отсутствует (N/A). Команды —
+в [README](./README.md#миграции-и-контракты).
+
+## 1. Соглашения
+UUID PK (`gen_random_uuid()`), `timestamptz` UTC, даты GSC — `date` в календаре провайдера. Money: `numeric(18,6)` USD, original currency/amount separately; counts `bigint`, position `numeric(10,4)`, URL/text UTF-8. JSONB для evidence, provider extensions и версионированных схем, не для основных связей. Все таблицы проекта включают `workspace_id`, `project_id`, `created_at`; изменяемые также `updated_at`. В таблицах ниже эти поля опущены. Обязательны NOT NULL кроме полей с `?`; `UQ` unique; `FK` foreign key. Для scoped FK использовать `(workspace_id,project_id,id)` с составным UQ, исключая cross-tenant references. Секреты — только `secret_ref`, не токены. Soft-delete на projects, физическое удаление по retention job. Immutable observations/versions не изменяются кроме статусов и retention.
+
+## 2. Identity и проект
+| Таблица | Поля (кроме общих) | Ключи / ограничения |
+|---|---|---|
+| users | id, oidc_sub, email?, display_name?, status | UQ oidc_sub; issuer+sub при нескольких issuer |
+| workspaces | id, name, owner_id, status, monthly_budget_usd, timezone | FK owner, budget >=0 |
+| memberships | workspace_id, user_id, role, status | PK workspace_id,user_id; role owner/editor/approver/viewer |
+| projects | id, workspace_id, name, primary_url, timezone, default_locale, status, monthly_budget_usd, settings jsonb, deleted_at? | UQ workspace_id,id |
+| project_members | workspace_id,project_id,user_id | FK membership и project, composite PK; owner implicit |
+| project_domains | id, hostname, verified_at?, scope, verification_method? | UQ project,hostname; scope owned/competitor; write только owned verified |
+| markets | id, engine, country, location_code, language, device, enabled | UQ project,engine,country,location_code,language,device |
+| integrations | id, provider, account_label, property_id?, secret_ref?, scopes jsonb, capabilities jsonb, status, checked_at? | UQ project,provider,account_label; one explicit property per GSC integration |
+| brand_entities | id, name, domains jsonb, aliases jsonb, is_own, active | UQ project,name |
+| knowledge_docs | id, title, source_uri?, sha256, version, object_key, approval_status, verified_at?, valid_until?, approved_by? | UQ project,id,version; immutable versions may use logical_doc_id + version |
+| knowledge_chunks | id, doc_id, ordinal, text, embedding?, embedding_model?, metadata jsonb | UQ doc_id,ordinal; FK approved source; vectors versioned |
+
+## 3. Jobs и стоимость
+| Таблица | Поля | Ключи / ограничения |
+|---|---|---|
+| jobs | id, type, status, payload jsonb, result_ref?, requested_by?, idempotency_key, request_hash, progress jsonb, deadline_at?, started_at?, finished_at?, heartbeat_at?, cancel_requested, error_code? | UQ project,idempotency_key; index status,heartbeat_at |
+| job_steps | id, job_id, step_key, status, attempts, lease_until?, provider_ref?, input_hash, result_ref?, error_code? | UQ job_id,step_key |
+| job_events | id, job_id, seq bigint, event_type, payload jsonb | UQ job_id,seq; append-only |
+| schedules | id, type, config jsonb, timezone, next_run_at, enabled | index enabled,next_run_at |
+| outbox | id, workspace_id, project_id, aggregate_id, event_type, payload, published_at?, attempts | index unpublished; never include credentials |
+| usage_reservations | id, job_id, month_utc, reserved_usd, actual_usd, status | UQ job_id; nonnegative |
+| usage_ledger | id, job_id, step_id?, provider, receipt_key, units jsonb, cost_usd?, currency?, rate_version, state | UQ project,provider,receipt_key; cost null if unknown |
+| agent_runs | id, job_id, agent_name, model_id, prompt_version, input_hash, output_ref?, status, token_usage jsonb, evidence_ids jsonb | index job_id |
+
+## 4. Crawl / audit / граф
+| Таблица | Поля | Ключи / ограничения |
+|---|---|---|
+| pages | id, normalized_url, url_hash, original_url, language?, discovered_at, last_seen_at, business_weight | UQ project,url_hash; collision check URL equality |
+| crawl_runs | id, job_id, mode, config jsonb, resumed_from_id?, discovered_count, fetched_count, coverage?, status, completed_at? | UQ job_id; same-project FK for resumed_from_id |
+| crawl_frontier | id, crawl_run_id, normalized_url, state, depth, attempts, lease_until?, last_error?, observation_ref? | UQ crawl_run_id,normalized_url; index run,state,lease_until; preserve checkpoint lineage across continuations |
+| page_snapshots | id, crawl_run_id, page_id, fetched_at, status_code?, fetch_state, final_url?, content_type?, canonical?, robots jsonb, indexability, title?, description?, headings jsonb, hreflang jsonb, content_hash?, text_ref?, html_ref?, schema jsonb, render_mode, word_count?, timings jsonb | UQ crawl_run_id,page_id,render_mode |
+| link_edges | id, crawl_run_id, source_page_id, target_page_id?, target_url, anchor?, rel jsonb, placement, occurrences | UQ crawl_run_id,source_page_id,target_url,anchor,placement (null-safe); only internal targets FK pages |
+| audit_issues | id, crawl_run_id, rule_id, rule_version, fingerprint, severity, priority, score?, confidence, evidence jsonb, affected_count, recommendation, status | UQ crawl_run_id,fingerprint; index severity,score |
+| issue_pages | issue_id, page_id, snapshot_id?, observation jsonb | PK issue_id,page_id; scoped FK |
+| seo_tasks | id, issue_id?, type, title, description, priority, status, assignee_id?, due_at?, evidence_refs jsonb | index project,status,priority |
+| task_comments | id, task_id, author_id, body | append-only |
+| link_suggestions | id, donor_page_id, target_page_id, crawl_run_id, anchor, context_excerpt, base_hash, score?, evidence jsonb, status | UQ run,donor,target,anchor |
+| schema_proposals | id, page_id, snapshot_id, version, jsonld jsonb, validation jsonb, evidence jsonb, status | UQ page_id,version |
+
+## 5. GSC и семантика
+| Таблица | Поля | Ключи / ограничения |
+|---|---|---|
+| gsc_sync_runs | id, integration_id, job_id, grain, start_date,end_date, search_type, watermark?, completeness, rows, provider_meta jsonb | index integration,grain,date |
+| gsc_daily | id, integration_id, date, search_type, grain, dimensions jsonb, dimension_key, clicks, impressions, position_weighted_sum?, is_final, sync_run_id | UQ integration,date,search_type,grain,dimension_key; index project,date,grain; CTR derived |
+| gsc_inspections | id, integration_id, page_id, inspected_at, verdict?, coverage_state?, google_canonical?, user_canonical?, result jsonb | index page_id,inspected_at desc |
+| keywords | id, normalized_text, raw_text, language, intent_primary?, intent_secondary?, confidence?, intent_override?, target_page_id?, status | UQ project,language,normalized_text |
+| keyword_observations | id, keyword_id, market_id, provider, observed_date, search_volume?, cpc?, cpc_currency?, seo_kd?, ads_competition?, provenance jsonb | UQ keyword,market,provider,observed_date |
+| keyword_clusters | id, market_id, label, intent, version, target_page_id?, method, provisional, parent_cluster_id? | index project,market |
+| cluster_members | id, cluster_id, keyword_id, similarity?, common_serp_urls?, manual_override | UQ cluster_id,keyword_id |
+| opportunities | id, keyword_id, market_id, type, window_start,window_end, score?, confidence, features jsonb, score_version, evidence jsonb, status | UQ keyword,market,type,window_start,window_end,score_version |
+
+GSC grains: `total`, `page`, `query`, `query_page`, `query_page_country_device` (optional); dimensions canonical JSON key hash, exact dimensions verified on collision. Country/device filters encoded in dimension_key if requested. Store each grain separately and never sum across grains. `position_weighted_sum = avg_position × impressions` if available. Zero impressions yields CTR/position null. Partition large facts by date after benchmark; partitioned unique keys include date. User-facing lag/completeness derived from sync runs, not assumed from row count.
+
+## 6. Content / SERP / Radar
+| Таблица | Поля | Ключи / ограничения |
+|---|---|---|
+| content_briefs | id, logical_id, version, cluster_id?, page_id?, target_url, locale, body jsonb, evidence jsonb, status, created_by | UQ logical_id,version |
+| content_drafts | id, logical_id, version, brief_id, title, slug, body_ref, body_hash, meta jsonb, qa jsonb, risk_class, status | UQ logical_id,version |
+| serp_checks | id, keyword_id, market_id, schedule_id?, check_window, depth, status, provider, provider_ref?, checked_at?, raw_ref?, error_code? | UQ keyword_id,market_id,check_window,depth,provider; index market_id,checked_at |
+| serp_results | id, check_id, item_key, item_type, organic_rank?, absolute_rank?, url?, domain?, title?, snippet?, features jsonb | UQ check_id,item_key; index check_id,domain |
+| rank_observations | id, check_id, brand_id, rank?, matched_url?, status | UQ check_id,brand_id; status found/not_in_depth/unknown |
+| ai_prompts | id, logical_id, version, prompt_text, language, locale, active, category | UQ logical_id,version |
+| ai_checks | id, prompt_id, provider, model_id, mode, locale, repeat_no, check_window, status, response_ref?, response_hash?, response_meta jsonb, checked_at?, error_code? | UQ prompt_id,provider,model_id,mode,locale,repeat_no,check_window |
+| ai_mentions | id, check_id, brand_id, evidence jsonb, mention_order?, recommendation?, sentiment?, confidence | UQ check_id,brand_id |
+| ai_citations | id, check_id, url, domain, evidence jsonb, citation_type | UQ check_id,url; only observed not inferred links |
+| geo_assessments | id, snapshot_id, rule_version, score?, findings jsonb, evidence jsonb | UQ snapshot_id,rule_version |
+
+## 7. Внедрение и безопасность
+| Таблица | Поля | Ключи / ограничения |
+|---|---|---|
+| change_sets | id, logical_id, version, target_page_id?, integration_id?, operation, patch jsonb, base_hash?, patch_hash, risk_class, validation jsonb, status, created_by, rollback_of? | UQ logical_id,version; immutable patch |
+| approvals | id, change_set_id, approver_id, patch_hash, decision, expires_at, decided_at, reason? | UQ change_set_id,approver_id; authorization recheck at execution |
+| cms_executions | id, change_set_id, job_id, status, external_id?, external_revision?, backup_ref?, receipt_key, verification jsonb, error_code? | UQ change_set_id (one logical execution), receipt_key; separate attempt logs |
+| audit_events | id, workspace_id, project_id?, actor_id?, actor_type, action, resource_type, resource_id?, request_id, event_meta jsonb, occurred_at | append-only, index workspace_id,occurred_at |
+
+State change_sets: draft → validated → pending_approval → approved → applying → applied / conflict / failed / unknown / rejected / expired. Edit = new version + invalidate old approval. Rollback is new change set. No direct arbitrary page updates from AI.
+
+## 8. SQL pattern (illustrative T01+ schema, not the T00 bootstrap revision)
+```sql
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE TABLE workspaces (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL,
+ monthly_budget_usd numeric(18,6) NOT NULL CHECK(monthly_budget_usd>=0),
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE projects (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL REFERENCES workspaces(id),
+ name text NOT NULL, primary_url text NOT NULL,
+ UNIQUE(workspace_id,id)
+);
+CREATE TABLE pages (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL,
+ project_id uuid NOT NULL, normalized_url text NOT NULL, url_hash text NOT NULL,
+ FOREIGN KEY(workspace_id,project_id) REFERENCES projects(workspace_id,id),
+ UNIQUE(workspace_id,project_id,id), UNIQUE(project_id,url_hash)
+);
+ALTER TABLE pages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE pages FORCE ROW LEVEL SECURITY;
+CREATE POLICY pages_scope ON pages
+ USING (workspace_id = nullif(current_setting('app.workspace_id',true),'')::uuid
+ AND project_id = nullif(current_setting('app.project_id',true),'')::uuid)
+ WITH CHECK (workspace_id = nullif(current_setting('app.workspace_id',true),'')::uuid
+ AND project_id = nullif(current_setting('app.project_id',true),'')::uuid);
+```
+Set local scope from verified server auth inside every transaction; app role is not owner and has no BYPASSRLS. RLS is defense in depth, not substitute for membership authorization. Worker service roles scoped per job; admin migrations separate. Tests include missing scope, cross-project FK, cross-workspace requests, pool reuse, exports.
+
+## 9. Storage and lifecycle
+Raw HTML/LLM/provider JSON/backup/export objects in private bucket scoped by project, signed short-lived access after authorization, checksum. Default raw 30d, raw AI responses and SERP 90d, normalized facts 24mo, audit events 12mo, CMS backups 90d (configurable); knowledge retained until deletion. Maintain deletion job for relational data, vectors, objects, caches, backups expiry; legal holds explicit. Aggregate rollups by day/market and provider; index pgvector HNSW only after embedding dimension fixed, filtered retrieval and recall tests. Migrations expand/contract; CI fresh install + migrate prior version + integrity tests + restore test. No production destructive migrations without approval.

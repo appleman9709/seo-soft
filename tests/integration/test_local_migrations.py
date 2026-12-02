@@ -1,0 +1,162 @@
+"""Opt-in PostgreSQL migration checks in disposable synthetic databases only."""
+
+import os
+from collections.abc import Iterator
+from pathlib import Path
+from uuid import uuid4
+
+import psycopg
+import pytest
+from alembic import command
+from alembic.migration import MigrationContext
+from alembic.util.exc import CommandError
+from psycopg import sql
+from scripts.migrate_local import migration_config, migration_connection
+from sqlalchemy import inspect
+
+from seo_optimus_backend.local import PROBE_ROLE, LocalServices
+
+ROOT = Path(__file__).resolve().parents[2]
+pytestmark = pytest.mark.skipif(
+    os.environ.get("RUN_LOCAL_MIGRATION_TESTS") != "1",
+    reason="Opt-in local PostgreSQL; creates/drops only own UUID test databases",
+)
+
+
+@pytest.fixture
+def database() -> Iterator[str]:
+    settings = LocalServices(ROOT)
+    name = "seo_optimus_migration_test_" + uuid4().hex
+    with psycopg.connect(
+        host="127.0.0.1",
+        port=settings.config.postgres_port,
+        dbname="postgres",
+        user="postgres",
+        password=settings.operator_password_for_setup(),
+        autocommit=True,
+        connect_timeout=2,
+    ) as admin:
+        admin.execute(
+            sql.SQL("CREATE DATABASE {} TEMPLATE template0").format(
+                sql.Identifier(name)
+            )
+        )
+        try:
+            yield name
+        finally:
+            admin.execute(
+                sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name))
+            )
+
+
+def test_fresh_migration_extensions_and_no_product_tables(database: str) -> None:
+    with migration_connection(LocalServices(ROOT), database) as connection:
+        assert inspect(connection).get_table_names() == []
+        config = migration_config(ROOT)
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
+        assert (
+            MigrationContext.configure(connection).get_current_revision()
+            == "0001_bootstrap"
+        )
+        assert inspect(connection).get_table_names() == ["alembic_version"]
+        extensions: dict[str, str] = {
+            row[0]: row[1]
+            for row in connection.exec_driver_sql(
+                "SELECT extname, extversion FROM pg_extension"
+            )
+        }
+        assert extensions["vector"] == "0.8.7"
+        assert "pgcrypto" in extensions
+        assert (
+            connection.exec_driver_sql(
+                "SELECT '[1,2]'::vector <-> '[1,2]'::vector"
+            ).scalar_one()
+            == 0
+        )
+        assert (
+            connection.exec_driver_sql(
+                "SELECT gen_random_uuid() IS NOT NULL"
+            ).scalar_one()
+            is True
+        )
+        command.current(config, check_heads=True)
+        command.check(config)
+
+
+def test_repeated_upgrade_preserves_existing_extension(database: str) -> None:
+    with migration_connection(LocalServices(ROOT), database) as connection:
+        connection.exec_driver_sql("CREATE EXTENSION vector WITH SCHEMA public")
+        oid = connection.exec_driver_sql(
+            "SELECT oid FROM pg_extension WHERE extname='vector'"
+        ).scalar_one()
+        config = migration_config(ROOT)
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
+        command.upgrade(config, "head")
+        assert (
+            connection.exec_driver_sql(
+                "SELECT oid FROM pg_extension WHERE extname='vector'"
+            ).scalar_one()
+            == oid
+        )
+
+
+def test_transaction_failure_rolls_back_and_retry_recovers(database: str) -> None:
+    with pytest.raises(RuntimeError, match="synthetic transaction failure"):
+        with migration_connection(LocalServices(ROOT), database) as connection:
+            config = migration_config(ROOT)
+            config.attributes["connection"] = connection
+            command.upgrade(config, "head")
+            raise RuntimeError("synthetic transaction failure")
+    with migration_connection(LocalServices(ROOT), database) as connection:
+        assert inspect(connection).get_table_names() == []
+        assert (
+            connection.exec_driver_sql(
+                "SELECT count(*) FROM pg_extension "
+                "WHERE extname IN ('vector','pgcrypto')"
+            ).scalar_one()
+            == 0
+        )
+        config = migration_config(ROOT)
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
+        assert (
+            MigrationContext.configure(connection).get_current_revision()
+            == "0001_bootstrap"
+        )
+
+
+def test_unknown_revision_fails_closed(database: str) -> None:
+    settings = LocalServices(ROOT)
+    with migration_connection(settings, database) as connection:
+        config = migration_config(ROOT)
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
+    with pytest.raises(CommandError):
+        with migration_connection(settings, database) as connection:
+            connection.exec_driver_sql(
+                "UPDATE alembic_version SET version_num='synthetic_unknown'"
+            )
+            config = migration_config(ROOT)
+            config.attributes["connection"] = connection
+            command.upgrade(config, "head")
+    with migration_connection(settings, database) as connection:
+        assert (
+            MigrationContext.configure(connection).get_current_revision()
+            == "0001_bootstrap"
+        )
+
+
+def test_probe_role_cannot_install_bootstrap_extensions(database: str) -> None:
+    settings = LocalServices(ROOT)
+    with psycopg.connect(
+        host="127.0.0.1",
+        port=settings.config.postgres_port,
+        dbname=database,
+        user=PROBE_ROLE,
+        password=settings.postgres_password(),
+        connect_timeout=2,
+    ) as connection:
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute("CREATE EXTENSION vector")

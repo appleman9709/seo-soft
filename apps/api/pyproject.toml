@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "seo-optimus-api"
+version = "0.0.0"
+description = "FastAPI application package for SEO Optimus AI (scaffold)."
+requires-python = ">=3.13,<3.16"
+dependencies = [
+    "seo-optimus-backend==0.0.0",
+    "fastapi==0.165.0",
+    "uvicorn==0.54.0",
+]
+classifiers = ["Private :: Do Not Upload"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

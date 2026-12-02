@@ -1,0 +1,5 @@
+# Compatibility input for local packages only; not a locked install entrypoint.
+# Canonical setup: uv sync --locked --all-packages (pyproject.toml + uv.lock).
+-e ./packages/backend
+-e ./apps/api
+-e ./apps/worker

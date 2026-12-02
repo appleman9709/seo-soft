@@ -1,0 +1,183 @@
+# API и интеграции
+
+Версия 1.1 | Контракт для реализации OpenAPI 3.1; JSON примеры иллюстративны
+
+## 1. Общие правила
+Base `/api/v1`. OIDC JWT Bearer; service validates issuer, audience, exp, membership and role. Client never sends trusted workspace role. Project routes `/projects/{project_id}/...` (below prefix abbreviated `/p`). All resources scoped; inaccessible resource 404. UUID as string, ISO8601 UTC, GSC `YYYY-MM-DD`. Typed Pydantic requests, forbid unknown fields for mutations. Cursor pagination `{items,next_cursor}`; `limit` default 50 max 200; filters and sort allowlisted. Request ID header `X-Request-ID`. Mutations creating external jobs require `Idempotency-Key` (UUID); same key + same canonical request hash returns original job, different payload 409. Writes to versioned resources require `If-Match` ETag/version. Errors RFC 9457 style, no raw provider secrets.
+
+```json
+{"type":"about:blank","title":"Budget exceeded","status":409,"code":"BUDGET_EXCEEDED","detail":"Insufficient project budget","request_id":"req-123","retryable":false}
+```
+400 malformed; 401 auth; 403 role; 404 scoped not found; 409 conflict/budget/stale revision; 422 schema/validation; 429 quota (Retry-After); 503 provider unavailable. Async jobs return 202 + Location. External failures become typed job events (`PROVIDER_RATE_LIMIT`, `PROVIDER_UNAVAILABLE`, `PROVIDER_OUTCOME_UNKNOWN`, `CREDENTIAL_EXPIRED`, `CRAWL_DEADLINE` (explicit deadline only), `CRAWL_SCOPE_LIMIT`, `UNSUPPORTED_CAPABILITY`).
+
+## 2. Endpoint catalog
+
+### T00: локальная operational диагностика (шаг 5, 01.12.2026)
+
+Отдельно от будущего business API `/api/v1` реализованы:
+
+| Endpoint | Ответ |
+|---|---|
+| `GET /health/live` | 200 `{"status":"alive"}`; процесс, без dependency calls |
+| `GET /health/ready` | 200/503, `status: ready/not_ready`, `code: READY/DEPENDENCY_UNAVAILABLE`, `checks: {postgres,redis,storage}` со значениями `up/down` |
+
+Это локальные unauthenticated probes без tenant/user data. Нет DSN, hostname,
+exception text и credentials; `Cache-Control: no-store`, серверный `X-Request-ID`.
+Operational 503 использует health-схему; RFC 9457 остается контрактом business errors.
+Probes выполняются заново, параллельно, timeout каждого — 2 s: SQL SELECT 1 с
+неадминистративной ролью, authenticated Redis PING, signed S3 HEAD bucket.
+
+Web имеет такие же health paths; ready валидирует API JSON/HTTP status и добавляет
+check `api`. При потере API остальные checks `unknown`, code `API_UNAVAILABLE`, 503;
+некорректный ответ — `INVALID_HEALTH_RESPONSE`, 503. Нет cache/redirects.
+Worker CLI ready отдельно требует control pong и те же зависимости. API readiness
+не утверждает работоспособность worker. Enqueue HTTP, project routes и auth
+еще не реализованы. Команды — в [README](./README.md).
+
+Шаг 6: порт API берется из validated `SEO_API_PORT`, web — из `SEO_WEB_PORT`;
+host всегда 127.0.0.1. Ошибочная конфигурация прерывает startup с
+`CONFIG_INVALID (values withheld)` и exit 1 до HTTP serving. Это CLI/config error,
+не новый HTTP endpoint или business error. Недоступные credential files проверяются
+в probes: live остается независимой, ready возвращает 503. Формат и preflight —
+в [README](./README.md#конфигурация).
+
+Шаг 7 (02.12.2026): стабильные operation IDs `healthLive`/`healthReady`.
+Offline [export](./scripts/export_openapi.py) формирует
+[OpenAPI JSON](./packages/contracts/schemas/openapi.json); закрепленный генератор —
+[TypeScript types](./packages/contracts/src/schema.ts),
+[typed fetch client](./packages/contracts/src/client.ts) используется web.
+`pnpm openapi:check` отклоняет schema/client drift без перезаписи; network/probes
+при генерации не вызываются. OpenAPI содержит только доступные operational endpoints,
+readiness 503 описан той же схемой. Типы клиента не заменяют runtime JSON/HTTP validation.
+
+### Планируемые business endpoints
+
+R=viewer and above, E=editor/owner (approver can read and approve; editing only if separately granted), A=approver/owner, O=owner. Actual check is permission set, not role ordering. Async endpoints use Jobs.
+
+| Method + path | Permission | Request / response |
+|---|---|---|
+| GET /workspaces | R | list memberships |
+| POST /workspaces | authenticated | name, timezone → workspace |
+| GET/POST /workspaces/{id}/projects | R/O | list / name,primary_url,locale,timezone,budget → project |
+| GET/PATCH /p | R/O | project settings, ETag |
+| GET/POST /p/markets | R/O | engine,country,location_code,language,device |
+| GET/POST /p/domains | R/O | hostname,scope → verification challenge |
+| POST /p/domains/{id}/verify | O | DNS TXT or safe file verification → status |
+| GET /p/integrations | R | capabilities, status, masked label |
+| POST /p/integrations/{provider}/connect | O | OAuth start or secure credential input → authorization URL/status |
+| GET /oauth/{provider}/callback | OAuth state | state/code → server callback + safe redirect |
+| DELETE /p/integrations/{id} | O | disconnect/revoke, stop dependent schedules |
+| GET /p/integrations/{id}/properties | O | allowed GSC properties |
+| PATCH /p/integrations/{id} | O | select property/capabilities/config |
+| POST /p/jobs/quote | E | type,payload → estimate range,reservation,expires_at |
+| GET /p/jobs | R | status,type,cursor |
+| GET /p/jobs/{id} | R | job + coverage + cost |
+| GET /p/jobs/{id}/events | R | SSE Last-Event-ID; polling fallback |
+| POST /p/jobs/{id}/cancel | E | cooperative cancel |
+| POST /p/jobs/{id}/retry | E | new authorized job linked to prior; unknown external outcome blocked |
+| POST /p/audits | E | mode (full default, quick optional), limits, quote_id → job |
+| POST /p/audits/{id}/resume | E | revised limits, quote_id → new linked continuation job; preserve checkpoint and previous report |
+| GET /p/audits | R | history |
+| GET /p/audits/{id} | R | summary,coverage,issues counts |
+| GET /p/audits/{id}/issues | R | severity,rule,priority,status,page,cursor |
+| GET /p/pages | R | search,indexability,language |
+| GET /p/pages/{id}/snapshots | R | crawl observations |
+| POST /p/gsc/sync | E | integration_id,start_date,end_date,grains → job |
+| GET /p/gsc/metrics | R | integration,period,grain,filters → series,totals,coverage |
+| POST /p/gsc/inspect | E | page_ids → job |
+| POST /p/keywords/import | E | CSV upload ref, market, source → job |
+| POST /p/keywords/research | E | seeds,market,provider,quote_id → job |
+| GET/PATCH /p/keywords[/{id}] | R/E | list or manual intent/target override |
+| POST /p/clusters/rebuild | E | market,method,quote_id → job |
+| GET /p/clusters | R | version,provisional,market |
+| PATCH /p/clusters/{id} | E | target, label, membership overrides |
+| POST /p/opportunities/run | E | market,date_window → job |
+| GET /p/opportunities | R | type,score,confidence,market |
+| POST /p/briefs | E | cluster_id,target_url,locale,quote_id → job |
+| GET/PATCH /p/briefs[/{id}] | R/E | brief list/detail or new version |
+| POST /p/drafts | E | brief_id,knowledge_scope,quote_id → job |
+| GET/PATCH /p/drafts[/{id}] | R/E | detail or new version |
+| POST /p/drafts/{id}/qa | E | version → job |
+| GET/POST /p/knowledge | R/E | list or upload + approval workflow |
+| POST /p/knowledge/{id}/approve | A | version → approved source |
+| POST /p/schema/generate | E | page_ids,quote_id → job |
+| GET /p/schema/proposals | R | page_id,status |
+| POST /p/schema/{id}/validate | E | exact version → validation |
+| POST /p/links/analyze | E | crawl_run_id,limit → job |
+| GET /p/links/suggestions | R | donor,target,score,status |
+| POST /p/serp/checks | E | keyword_ids or saved selection,market_ids,depth,quote_id → job |
+| GET /p/serp/positions | R | keyword,market,date,brand → history/status |
+| GET /p/serp/checks/{id} | R | snapshot + observed features |
+| GET/POST /p/brands | R/E | domains,aliases,is_own |
+| GET/POST /p/radar/prompts | R/E | prompt,locale,category,version |
+| POST /p/radar/checks | E | prompt_ids,model_configs,repeats,quote_id → job |
+| GET /p/radar/metrics | R | date,model,mode,locale,brand → denominator + rates |
+| GET /p/radar/checks/{id} | R | response,mentions,citations,metadata |
+| POST /p/geo/assess | E | page_ids,quote_id → job |
+| GET /p/geo/assessments | R | page,technical/editorial findings |
+| GET/POST /p/schedules | R/O | type,cron/timezone,config,budget |
+| PATCH /p/schedules/{id} | O | enabled/config |
+| GET/POST /p/tasks | R/E | list/create |
+| PATCH /p/tasks/{id} | E | status,assignee,priority |
+| POST /p/tasks/{id}/comments | E | text |
+| GET/POST /p/changes | R/E | list/create from approved artifact reference, not arbitrary code |
+| POST /p/changes/{id}/validate | E | exact version → report |
+| POST /p/changes/{id}/submit | E | exact hash → pending approval |
+| POST /p/changes/{id}/approve | A | hash,decision,reason → approval |
+| POST /p/changes/{id}/apply | A | hash,quote_id → CMS job |
+| POST /p/changes/{id}/rollback | A | create new rollback change set, not immediate write |
+| GET /p/usage | R | reserved,actual,unknown,provider,month |
+| PATCH /p/budget | O | monthly cap/kill switch |
+| POST /p/agent/runs | E | message,context,quote_id → job |
+| GET /p/agent/runs/{id} | R | plan,steps,artifacts,evidence |
+| POST /p/exports | R | type,filters,format → job + authorized signed URL |
+
+`[/{id}]` denotes two explicit routes (list GET and resource GET/PATCH) when applicable. Membership invite/remove endpoints under `/workspaces/{id}/members` owner only; self info `/me`. CSV imports via signed upload (size/type limits), finalize by hash. Exports protect spreadsheet formula injection.
+
+## 3. Example contracts
+### Full audit (default)
+```http
+POST /api/v1/projects/{project_id}/audits
+Idempotency-Key: 71be4de9-a252-4735-ac86-79a517f07f74
+Content-Type: application/json
+```
+```json
+{"mode":"full","limits":{"max_urls":5000,"max_js_pages":100,"max_psi_samples":20,"deadline_seconds":null},"quote_id":"uuid"}
+```
+```json
+{"job_id":"uuid","status":"queued","audit_id":"uuid","estimated_cost_usd":"0.25"}
+```
+Job response:
+```json
+{"id":"uuid","type":"audit","status":"partial","stage":"report","progress":{"processed":420,"discovered":500},"coverage":{"fetched":420,"discovered":500,"ratio":0.84,"skipped_reasons":{"url_limit":80}},"result_ref":{"type":"audit","id":"uuid"},"cost":{"reserved_usd":"0.25","actual_usd":"0.12"},"error_code":"CRAWL_SCOPE_LIMIT"}
+```
+`deadline_seconds` is nullable and defaults to null for audits; numeric limits are examples, validated against project safety policy. `quick` uses a smaller agreed scope, not a mandatory runtime. Progress includes `elapsed_seconds`, `eta_seconds` (nullable), current stage and coverage; resume is idempotent, requires a new quote if paid, and carries forward checkpoint/evidence lineage. A cancelled run may retain partial evidence; its terminal state remains canceled.
+
+Issue response fields: `id,rule_id,rule_version,severity,priority,score,confidence,affected_count,evidence[],recommendation,status`; evidence `{snapshot_id,url,field,observed,expected,observed_at}`. `observed` may be null; never fabricate. SSE event `id: 42`, `event: job.progress`, `data: {"job_id":"uuid","stage":"crawl","processed":120,"discovered":500}`. Resume by Last-Event-ID, if purged GET current snapshot.
+
+### GSC metrics
+`GET /p/gsc/metrics?integration_id=...&grain=page&start=2026-10-01&end=2026-10-31&search_type=web` returns `grain,filters,source,series[],totals,coverage{latest_final_date,partial_dates,limitations}`. Rows `date,page,clicks,impressions,ctr,position`; CTR decimal fraction, position weighted. Unsupported grain/filter 422; no silent substitute.
+
+### Change approval
+```json
+{"operation":"update_page_meta","artifact_ref":{"type":"draft","id":"uuid","version":2},"target_page_id":"uuid","integration_id":"uuid","base_hash":"sha256:..."}
+```
+Create returns `id,version,patch_hash,status,diff,risk_class,validation`. Approval `{"patch_hash":"sha256:...","decision":"approve","reason":"Reviewed exact diff"}`. Apply checks permissions/expiry/base revision/kill switch again. Stale version 409, unknown external outcome blocks retry, receipt visible. Never allow arbitrary HTML scripts through patch; safe JSON-LD adapter only.
+
+## 4. Provider integrations and spikes
+| Provider | Contract / official source | MVP behavior |
+|---|---|---|
+| OpenAI | Responses API `/v1/responses`, function calling + strict structured output; embeddings endpoint | Config model IDs from account, token caps, schema validation, refusal handling. ChatGPT subscription separate. https://developers.openai.com/api/reference/responses/overview |
+| GSC | OAuth readonly `https://www.googleapis.com/auth/webmasters.readonly`; `GET /webmasters/v3/sites`; POST `/webmasters/v3/sites/{encodedSiteUrl}/searchAnalytics/query`; URL Inspection `POST https://searchconsole.googleapis.com/v1/urlInspection/index:inspect` | Explicit property, paginate `startRow`/`rowLimit` per docs, daily incremental/reimport; provider limits configurable. URL Inspection not indexing request. https://developers.google.com/webmaster-tools/v1/api_reference_index ; https://developers.google.com/webmaster-tools/limits |
+| DataForSEO | `POST https://api.dataforseo.com/v3/serp/google/organic/task_post`, corresponding task_get advanced per docs; Basic auth via vault | Standard queue, batch by provider limit, receipt polling, per-task status, quote, market registry; supported location/language/device discovered. https://docs.dataforseo.com/v3/serp/google/organic/task_post/ |
+| Keyword providers | DataForSEO Labs/Keywords Data, Google Ads, Wordstat | CSV fallback; volume/CPC/KD source semantics; permissions, costs, geos and rate limits tested before enablement. https://docs.dataforseo.com/ ; https://developers.google.com/google-ads/api/docs/keyword-planning/overview ; https://yandex.ru/dev/wordstat/ |
+| PageSpeed | `GET https://www.googleapis.com/pagespeedonline/v5/runPagespeed` | small sample, lab vs field flags, missing values not fail. https://developers.google.com/speed/docs/insights/v5/get-started |
+| WordPress | REST `/wp-json/wp/v2/posts` and `/pages`, create/update status draft; plugin-specific meta requires explicit registered REST fields | sandbox + restricted application credential; draft readback, revision/backup capability checked. https://developer.wordpress.org/rest-api/reference/posts/ |
+| Tilda/Bitrix/Webflow | adapter capability spike | export HTML/JSON-LD/metadata patches until validated supported mutation API; no claim of universal write support |
+| Claude/Gemini/DeepSeek | official model APIs; search/grounding availability depends on provider/account/model | provider-specific adapter, store observed model identifier + mode, raw citations and costs. https://docs.anthropic.com/ ; https://ai.google.dev/gemini-api/docs ; https://api-docs.deepseek.com/ |
+| Yandex SERP | SEO provider with verified region/device coverage | no direct prohibited scraping; feature disabled until contract test |
+
+GSC API does not guarantee complete query rows. Google guide documents top-row limits (currently 50K/day/search type in guidance), verify account/runtime; no synthetic fill. Source: https://developers.google.com/webmaster-tools/v1/how-tos/all-your-data. Provider prices/limits are deliberately not fixed in this spec; quote service versioned rate card plus actual ledger.
+
+## 5. API tests
+Generate OpenAPI and TS SDK in CI, validate schema drift. Contract fixtures for provider success/empty/partial/429/401/timeout/malformed/unknown receipt. Tests: idempotency same/different body, cross-tenant, cursor stability, invalid filter, budget concurrency, SSE reconnect, cancellation, approval expiry/stale hash, publish conflict/readback/rollback, export sanitization. Live smoke tests explicitly gated by environment and small budget; no external paid calls in default CI.
