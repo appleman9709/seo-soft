@@ -58,8 +58,9 @@ services:
     <<: *service
     image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
     command: [/garage, server, --single-node, --default-bucket]
-    env_file: ../../.data/compose/garage.env
-    secrets: [garage_rpc_secret]
+    env_file:
+      - ../../.data/compose/garage.env
+      - ../../.data/compose/garage-rpc.env
     ports: ["127.0.0.1:${SEO_STORAGE_PORT:-13900}:3900"]
     volumes:
       - garage_data:/var/lib/garage
@@ -91,5 +92,3 @@ secrets:
     file: ../../.data/compose/redis_password
   redis_acl:
     file: ../../.data/compose/redis.acl
-  garage_rpc_secret:
-    file: ../../.data/compose/garage_rpc_secret

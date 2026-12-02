@@ -10,8 +10,65 @@ from pathlib import Path
 import pytest
 from scripts.configure_local import ROOT, configure_environment
 from scripts.dev import terminate
+from scripts.init_local_infra import configure_garage_rpc
 
 from seo_optimus_backend.config import ConfigurationError
+
+
+def test_garage_rpc_env_preserves_synthetic_key_and_is_idempotent(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "garage_rpc_secret"
+    source.write_text("a" * 64 + "\n")
+    source.chmod(0o600)
+    before = source.read_bytes(), source.stat().st_mtime_ns
+    configure_garage_rpc(tmp_path)
+    target = tmp_path / "garage-rpc.env"
+    assert target.read_text() == f"GARAGE_RPC_SECRET={'a' * 64}\n"
+    assert target.stat().st_mode & 0o077 == 0
+    timestamp = target.stat().st_mtime_ns
+    configure_garage_rpc(tmp_path)
+    assert target.stat().st_mtime_ns == timestamp
+    assert (source.read_bytes(), source.stat().st_mtime_ns) == before
+
+
+@pytest.mark.parametrize("invalid", ["format", "permissions", "symlink"])
+def test_garage_rpc_rejects_invalid_synthetic_source(
+    tmp_path: Path, invalid: str
+) -> None:
+    source = tmp_path / "garage_rpc_secret"
+    source.write_text("a" * 64 + "\n")
+    source.chmod(0o600)
+    if invalid == "format":
+        source.write_text("synthetic-private")
+    elif invalid == "permissions":
+        source.chmod(0o644)
+    else:
+        original = tmp_path / "original"
+        source.rename(original)
+        source.symlink_to(original)
+    with pytest.raises(SystemExit, match="values withheld"):
+        configure_garage_rpc(tmp_path)
+    assert not (tmp_path / "garage-rpc.env").exists()
+
+
+@pytest.mark.parametrize("symlink", [False, True])
+def test_garage_rpc_never_overwrites_invalid_existing_target(
+    tmp_path: Path, symlink: bool
+) -> None:
+    source = tmp_path / "garage_rpc_secret"
+    source.write_text("a" * 64 + "\n")
+    source.chmod(0o600)
+    target = tmp_path / "garage-rpc.env"
+    if symlink:
+        target.symlink_to(source)
+    else:
+        target.write_text("synthetic-private")
+        target.chmod(0o600)
+    before = target.read_bytes()
+    with pytest.raises(SystemExit, match="values withheld"):
+        configure_garage_rpc(tmp_path)
+    assert target.read_bytes() == before
 
 
 def test_setup_creates_private_env_and_preserves_existing_values(

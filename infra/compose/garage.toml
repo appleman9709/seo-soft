@@ -7,7 +7,7 @@ data_fsync = true
 block_ram_buffer_max = "64MiB"
 rpc_bind_addr = "127.0.0.1:3901"
 rpc_public_addr = "127.0.0.1:3901"
-rpc_secret_file = "/run/secrets/garage_rpc_secret"
+# GARAGE_RPC_SECRET comes from a private, generated Compose env file.
 
 [s3_api]
 s3_region = "garage"

@@ -35,6 +35,11 @@ host-owned Compose ACL secret в приватный tmpfs (dir 0700/file 0600, o
 0600 и не меняют owner; секрет не передается в argv и не печатается.
 CI при отказе выводит только хвост service logs с маскированием generated hex
 credentials/ACL hashes; config/inspect env и raw credential files не публикуются.
+Garage получает тот же RPC key через отдельный игнорируемый env-файл 0600,
+производный от исходного garage_rpc_secret; существующие ключи не ротируются.
+Неверный/небезопасный/несовпадающий файл отклоняется без перезаписи и вывода значений.
+Read-only filesystem и cap_drop ALL у Garage сохранены. RPC env, как и S3 env,
+доступен Docker operator через inspect: полный inspect/env не выводить и не отправлять.
 
 Production secrets in KMS/vault; envelope encryption for OAuth tokens if database storage required (key not in DB), per-env keys, rotation/revocation. TLS for external/internal where applicable. `.env.example` empty secret placeholders. Separate least-privilege DB app/migrate/backup roles, deny public DB/Redis/storage. Signed object URL short TTL (target 5 min) after authorization; no public buckets. Logs/traces/error reporters redact tokens, auth headers, query secrets, raw user content by default. No secrets in queue or prompts. Integration disconnect revokes token if supported, stops jobs, deletes credentials, marks data retention policy.
 

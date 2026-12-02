@@ -88,6 +88,12 @@ ACL в приватный tmpfs `/run/seo-redis` (0700/0600, owner redis), за�
 официальный entrypoint. Это не меняет host credentials/права и не пишет secrets
 в Redis data volume. Integration проверяет чтение ACL после сброса capabilities.
 
+Garage с cap_drop ALL получает RPC key через отдельный `.data/compose/garage-rpc.env`
+(0600). Setup создает его из существующего `garage_rpc_secret` без смены ключа;
+несовпадающий или небезопасный файл требует восстановления исходной конфигурации.
+RPC env-файл, как и S3 env-файл, не выводить, не коммитить и не включать в inspect/logs.
+Поддержка GARAGE_RPC_SECRET сверена с [официальным руководством Garage](https://github.com/deuxfleurs-org/garage/blob/main-v2/doc/book/reference-manual/configuration.md).
+
 S3: region `garage`, path-style addressing, private bucket `seo-optimus-local`.
 Access/secret key находятся в `.data/compose/garage.env`; не коммитить и не копировать
 их в prompt/logs. Public website и admin HTTP отключены, RPC слушает только loopback

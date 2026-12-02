@@ -814,6 +814,20 @@ privilege drop; новый integration case проверяет owner/mode/readab
 В CI установка Chromium перенесена после integration; при отказе добавлен хвост
 service logs с маскированием generated credentials/ACL hashes. Повтор CI впереди.
 
+[Повторный run](https://github.com/appleman9709/seo-soft/actions/runs/46904428214)
+для `c0ad6c0e543bff37d53de1830a6e606b67b202e1`: `checks` SUCCESS, Redis healthy,
+`local-stack` FAILURE на Garage. Sanitized diagnostics подтвердили `Permission denied
+(os error 13)` при чтении host-owned RPC secret с cap_drop ALL. Garage поддерживает
+GARAGE_RPC_SECRET согласно [официальной документации](https://github.com/deuxfleurs-org/garage/blob/main-v2/doc/book/reference-manual/configuration.md).
+Setup теперь производит отдельный игнорируемый 0600 env-файл из существующего RPC key;
+он не меняет исходные credentials/volumes. Недопустимые source/target/symlink/permissions
+и несовпадение отклоняются; добавлено 6 синтетических unit cases. Cap_drop ALL и
+read-only filesystem сохранены, никаких дополнительных capabilities не выдано.
+Локальный `make setup` и `make check` прошли: **74 unit (1.72 s)**, 46 Node,
+4 security (0.20 s), 1 load (0.14 s), strict checks/build/drift. Повтор CI впереди.
+После изменения Garage локальный integration с recreate/readback: **21 passed,
+0 skipped, 39.98 s**; исходный RPC key и данные существующих volumes сохранены.
+
 ## 5. Этапы реализации и условия перехода
 
 Оценки взяты из [ROADMAP.md](./ROADMAP.md): для одного опытного разработчика с Codex, без календарных обязательств. Последовательный диапазон — 17–31 неделя; уточнять после T00 и первых измерений. Возможность независимых ветвей ниже описывает зависимости, а не поручение запускать несколько агентов.
