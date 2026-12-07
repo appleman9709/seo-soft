@@ -31,6 +31,7 @@ ENV = {
     "NEXT_TELEMETRY_DISABLED": "1",
     "SEO_API_PORT": "18100",
     "SEO_WEB_PORT": "13100",
+    "SEO_DEV_AUTH_ENABLED": "true",
 }
 CONFIG = load_settings(ROOT, ENV)
 API_ORIGIN = f"http://127.0.0.1:{CONFIG.api_port}"
@@ -136,6 +137,9 @@ def runtime() -> Iterator[tuple[httpx2.Client, subprocess.Popen[bytes]]]:
             LocalServices(ROOT).postgres_password(),
             LocalServices(ROOT).redis_password(),
             LocalServices(ROOT).storage_credentials()[1],
+            LocalServices(ROOT).app_password(),
+            LocalServices(ROOT).control_password(),
+            LocalServices(ROOT).auth_key(),
         ]
         if any(
             value in path.read_text() for path in logs.iterdir() for value in values
@@ -230,6 +234,70 @@ def test_dependency_loss_is_visible_and_recovers(
     wait_http(client, f"{API_ORIGIN}/health/ready", 200)
     wait_http(client, f"{WEB_ORIGIN}/health/ready", 200)
     assert worker_health("ready").returncode == 0
+
+
+def test_durable_job_roundtrip_and_duplicate_delivery(
+    runtime: tuple[httpx2.Client, subprocess.Popen[bytes]],
+) -> None:
+    from seo_optimus_backend.identity.auth import DevVerifier
+    from seo_optimus_worker.app import create_celery
+
+    client, _ = runtime
+    headers = {
+        "Authorization": "Bearer "
+        + DevVerifier(LocalServices(ROOT).auth_key()).issue("owner")
+    }
+    workspace = client.post(
+        API_ORIGIN + "/api/v1/workspaces",
+        headers=headers,
+        json={"name": "Synthetic durable job"},
+    )
+    assert workspace.status_code == 201, workspace.text
+    wid = workspace.json()["id"]
+    try:
+        project = client.post(
+            API_ORIGIN + f"/api/v1/workspaces/{wid}/projects",
+            headers=headers,
+            json={
+                "name": "Synthetic job fixture",
+                "primary_url": "https://example.com/",
+                "default_locale": "ru-KZ",
+            },
+        )
+        assert project.status_code == 201, project.text
+        path = API_ORIGIN + f"/api/v1/projects/{project.json()['id']}/jobs"
+        result = client.post(
+            path,
+            headers={**headers, "Idempotency-Key": str(uuid4())},
+            json={"units": 301, "batch_size": 100},
+        )
+        assert result.status_code == 202, result.text
+        jid = result.json()["id"]
+        app = create_celery(LocalServices(ROOT))
+        for _ in range(2):
+            app.send_task("jobs.execute", args=[jid], queue="control", retry=False)
+        deadline = time.monotonic() + 20
+        while True:
+            current = client.get(path + "/" + jid, headers=headers).json()
+            if current["status"] == "succeeded":
+                break
+            assert current["status"] in {"queued", "running"}, current
+            assert time.monotonic() < deadline, "Durable SQL outbox job did not finish"
+            time.sleep(0.1)
+        assert current["progress"]["processed"] == 301
+        events = client.get(path + "/" + jid + "/events/poll", headers=headers).json()[
+            "items"
+        ]
+        assert [e["seq"] for e in events] == list(range(1, len(events) + 1))
+        assert sum(e["event_type"] == "job.finished" for e in events) == 1
+    finally:
+        assert (
+            client.delete(
+                API_ORIGIN + f"/api/v1/workspaces/{wid}",
+                headers={**headers, "If-Match": '"1"'},
+            ).status_code
+            == 204
+        )
 
 
 def test_stopped_worker_cannot_produce_a_successful_queue_receipt(

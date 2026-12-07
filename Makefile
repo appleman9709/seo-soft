@@ -53,7 +53,7 @@ test:
 build:
 	$(PNPM) build
 
-test-integration: infra-up build
+test-integration: infra-up migrate build
 	RUN_LOCAL_INFRA_TESTS=1 RUN_LOCAL_MIGRATION_TESTS=1 RUN_LOCAL_RUNTIME_TESTS=1 RUN_LOCAL_RUNTIME_FAILURE_TESTS=1 $(PYRUN) pytest tests/integration
 
 browser-install:

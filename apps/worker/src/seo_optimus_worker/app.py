@@ -1,5 +1,6 @@
 """Only a local, synthetic queue roundtrip. No business jobs or provider tools."""
 
+import logging
 from urllib.parse import quote
 from uuid import UUID
 
@@ -37,5 +38,22 @@ def create_celery(settings: LocalServices | None = None) -> Celery:
     @app.task(name="bootstrap.echo", serializer="json")
     def echo(nonce: str) -> str:
         return str(UUID(nonce, version=4))
+
+    @app.task(
+        name="jobs.execute",
+        serializer="json",
+        acks_late=True,
+        reject_on_worker_lost=True,
+        ignore_result=True,
+    )
+    def execute_job(job_id: str) -> None:
+        from seo_optimus_backend.identity.repository import local_engine
+        from seo_optimus_backend.jobs.runtime import control_engine, execute
+
+        try:
+            execute(UUID(job_id), local_engine(), control_engine())
+        except Exception:
+            # SQL state remains recoverable; never let Celery log raw DB errors.
+            logging.getLogger(__name__).warning("JOB_EXECUTION_FAILED")
 
     return app

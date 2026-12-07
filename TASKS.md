@@ -1,6 +1,6 @@
 # Backlog разработки SEO Optimus AI
 
-Версия 1.1 | Обновление 07.12.2026: T00 DONE, T01 DONE (локальная приемка и remote CI пройдены), T02–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
+Версия 1.1 | Обновление 07.12.2026: T00/T01/T02 DONE (local acceptance и remote CI PASS), T03–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
 
 ## R0 — Foundation
 | ID | Задача / размер | Depends | Deliverable и acceptance |
@@ -45,7 +45,30 @@
 - **Files changed:** identity backend/API, migration 0002 + immutable SQL, Alembic metadata, role setup/dev/config/local adapters, backend manifest/uv.lock, .env.example/Makefile; login/workspace UI/actions/copy/client/config/CSS, generated contracts, unit/integration/e2e/config suites; README/tests docs, API/DATABASE/SECURITY/ARCHITECTURE/DESIGN, Plan/TASKS. Ссылки и полный журнал ошибок — [Plan 4.13](./Plan.md#413-t01--auth-и-tenant-boundaries).
 - **CI evidence:** [PR #24](https://github.com/appleman9709/seo-soft/pull/24), code SHA [e2eb0722208b5927742d435671aee62a7e596c15](https://github.com/appleman9709/seo-soft/commit/e2eb0722208b5927742d435671aee62a7e596c15), [run 47765158818](https://github.com/appleman9709/seo-soft/actions/runs/47765158818) completed/success. Ubuntu checks: 95 unit/49 Node/4 security/1 load + strict checks/build/drift. Local-stack: MIGRATION_OK, 24 integration passed/1 explicit recreate skip (локально закрыт 25/0), 6 Chromium e2e (13.1 s), LOCAL_APPS_STOPPED и cleanup SUCCESS.
 - **Limitations:** production provider/MFA/TLS sessions/key rotation и migration principal до staging; local cookie Secure=false ограничен HTTP loopback. Scoped backup group не restore drill. Full UI/axe/SSRF/storage/jobs/CMS — отдельные задачи. Ветка codex/t01-auth-tenant-boundaries, PR draft поверх T00; merge не выполнялся. После code acceptance меняется только итоговая документация.
-- **Next dependency:** T02; не начат.
+- **Next dependency:** T02 завершен; следующий ID — T03.
+
+### Статус T02 — 07.12.2026
+
+- **Status:** DONE, Codex; 07.12.2026, local + remote CI с schedule regression PASS.
+- **Scope:** durable SQL jobs/steps/events/outbox/schedules, Celery bounded batches,
+  lease/heartbeat/fencing/reaper, cancel/retry/idempotency, SSE/poll, interval schedules.
+  Только явно synthetic system.checkpoint; paid gateway — T03, jobs UI — T04.
+- **Evidence:** local lint/typecheck/build/drift PASS; 110 Python unit, 49 Node,
+  4 bootstrap security, 1 bootstrap load, 30 integration без skips/recreate (45.89 s),
+  6 Chromium e2e (7.0 s), LOCAL_APPS_STOPPED. Fresh/previous upgrade и preservation,
+  abrupt worker death/checkpoint recovery, fencing, duplicate publish/commit gap,
+  SSE reconnect, cooperative cancel, concurrent idempotency/quota, unknown outcome,
+  revoked roles и restricted control privileges PASS. Remote CI checks/local-stack
+  SUCCESS: [run 47805506055](https://github.com/appleman9709/seo-soft/actions/runs/47805506055),
+  final code SHA 216ddb0263ee40794c2103e7c3de17e554dec9f3. Ubuntu: 29 integration + 1 recreate
+  skip (он PASS локально), 6 e2e/cleanup. [Draft PR #25](https://github.com/appleman9709/seo-soft/pull/25),
+  base T01, merge не выполнялся. После review добавлен schedule version в run key;
+  повторные local lint/typecheck/build/integration PASS (29 + 1 ранее покрытый recreate
+  skip, 39.11 s); финальный CI PASS, 29 integration + 1 recreate skip (52.42 s),
+  6 e2e (13.5 s) и cleanup. Блокеров приемки нет.
+  Файлы/ошибки/ограничения — [Plan.md, 4.14](./Plan.md#414-t02--durable-job-engine).
+- **Next dependency:** T03; не начат. Paid/CMS/cron/production supervisor и UI drawer
+  не входят в этот срез; ограничения явно сохранены в Plan/API.
 
 ## R1 — MVP analytics
 | ID | Задача / размер | Depends | Deliverable и acceptance |

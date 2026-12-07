@@ -11,6 +11,7 @@ from starlette.responses import JSONResponse
 from starlette.responses import Response as StarletteResponse
 
 from seo_optimus_api.identity import router
+from seo_optimus_api.jobs import router as jobs_router
 from seo_optimus_backend import APPLICATION_NAME
 from seo_optimus_backend.config import load_settings
 from seo_optimus_backend.health import (
@@ -40,6 +41,7 @@ def create_app(
         else dev_auth_enabled
     )
     application.include_router(router)
+    application.include_router(jobs_router)
 
     def problem(request: Request, status: int, code: str) -> JSONResponse:
         headers = {"WWW-Authenticate": "Bearer"} if status == 401 else {}

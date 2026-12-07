@@ -14,6 +14,7 @@ from seo_optimus_backend.config import (
 
 PROBE_ROLE = "seo_optimus_probe"
 APP_ROLE = "seo_optimus_runtime"
+CONTROL_ROLE = "seo_optimus_control"
 WORKER_NAME = "seo-optimus-bootstrap@localhost"
 BOOTSTRAP_QUEUE = "bootstrap"
 
@@ -36,6 +37,9 @@ class LocalServices:
 
     def app_password(self) -> str:
         return self._password("runtime/app_password")
+
+    def control_password(self) -> str:
+        return self._password("runtime/control_password")
 
     def auth_key(self) -> str:
         return self._password("runtime/auth_key")

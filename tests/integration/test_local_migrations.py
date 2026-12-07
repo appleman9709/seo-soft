@@ -121,8 +121,7 @@ def test_transaction_failure_rolls_back_and_retry_recovers(database: str) -> Non
         config.attributes["connection"] = connection
         command.upgrade(config, "head")
         assert (
-            MigrationContext.configure(connection).get_current_revision()
-            == "0002_identity"
+            MigrationContext.configure(connection).get_current_revision() == "0003_jobs"
         )
 
 
@@ -142,8 +141,7 @@ def test_unknown_revision_fails_closed(database: str) -> None:
             command.upgrade(config, "head")
     with migration_connection(settings, database) as connection:
         assert (
-            MigrationContext.configure(connection).get_current_revision()
-            == "0002_identity"
+            MigrationContext.configure(connection).get_current_revision() == "0003_jobs"
         )
 
 

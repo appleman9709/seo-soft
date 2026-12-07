@@ -1,5 +1,14 @@
 # SEO Optimus AI
 
+T02 добавляет durable PostgreSQL jobs/outbox/leases/events и interval schedules.
+Запуск: `make infra-up migrate`, затем `make dev`; worker одновременно запускает
+SQL dispatcher/reaper/scheduler. Единственный handler `system.checkpoint` — явно
+synthetic local diagnostic, без provider calls. HTTP, input, cancel/retry/SSE/poll —
+[API T02](./API.md#t02-реализованные-jobs-и-schedules-07122026). После остановки worker
+состояние/checkpoints остаются в SQL, просроченный lease восстанавливается при запуске.
+Control password создается отдельно private и не передается API. Нет автоматического
+повтора unknown external outcome. Production supervisors/paid gateway/UI shell — далее.
+
 T01 добавляет локальные auth/tenant boundaries, CRUD и выбор проекта;
 текущая приемка — в [Plan.md](./Plan.md#413-t01--auth-и-tenant-boundaries).
 T00 завершен: окружение, monorepo, locked dependencies, строгие проверки,

@@ -1,0 +1,164 @@
+"""Control discovers opaque pointers; each action reauthorizes stored job scope."""
+
+import logging
+from collections.abc import Callable
+from functools import lru_cache
+from threading import Event
+from uuid import UUID
+
+import psycopg
+from sqlalchemy import Engine, create_engine, select, text
+
+from seo_optimus_backend.identity.repository import (
+    AccessError,
+    Repository,
+    local_engine,
+    worker_repository,
+)
+from seo_optimus_backend.identity.schemas import Permission
+from seo_optimus_backend.jobs.models import Outbox, Schedule
+from seo_optimus_backend.jobs.schemas import TERMINAL, CheckpointInput
+from seo_optimus_backend.jobs.service import (
+    bounded,
+    checkpoint,
+    claim,
+    clock,
+    get_job,
+    recover,
+    run_schedule,
+)
+from seo_optimus_backend.local import CONTROL_ROLE, LocalServices
+
+logger = logging.getLogger(__name__)
+
+
+@lru_cache(maxsize=1)
+def control_engine() -> Engine:
+    settings = LocalServices()
+
+    def connect() -> psycopg.Connection[tuple[object, ...]]:
+        return psycopg.connect(
+            host="127.0.0.1",
+            port=settings.config.postgres_port,
+            dbname="seo_optimus",
+            user=CONTROL_ROLE,
+            password=settings.control_password(),
+            connect_timeout=2,
+            options="-c statement_timeout=5000 -c lock_timeout=2000 -c timezone=UTC",
+        )
+
+    return create_engine(
+        "postgresql+psycopg://",
+        creator=connect,
+        pool_size=2,
+        max_overflow=0,
+        pool_pre_ping=True,
+        hide_parameters=True,
+    )
+
+
+def execute(job_id: UUID, runtime: Engine, control: Engine) -> None:
+    # The queue supplies only the job ID. Actor/project are loaded from SQL,
+    # never from a Celery argument, tool payload or user-provided scope.
+    with control.connect() as connection:
+        pointer = connection.execute(
+            text("SELECT * FROM public.job_pointer(:id)"), {"id": job_id}
+        ).first()
+    if pointer is None:
+        return
+    actor, project = pointer
+    try:
+        with worker_repository(
+            runtime,
+            actor_id=actor,
+            project_id=project,
+            permission=Permission.EDIT,
+            request_id=job_id,
+        ) as repo:
+            job = get_job(repo, project, job_id, edit=True)
+            token = claim(repo, job)
+            if token is None:
+                return
+            data = CheckpointInput.model_validate(job.payload)
+            processed = min(job.processed + data.batch_size, data.units)
+        # Only deterministic synthetic counting is registered. No external side
+        # effects or user content; future handlers must define safe checkpoints.
+        with worker_repository(
+            runtime,
+            actor_id=actor,
+            project_id=project,
+            permission=Permission.EDIT,
+            request_id=job_id,
+        ) as repo:
+            job = get_job(repo, project, job_id, edit=True)
+            checkpoint(repo, job, token, processed)
+    except AccessError:
+        deny(control, "job", job_id)
+
+
+def deny(control: Engine, kind: str, resource: UUID) -> None:
+    with control.begin() as connection:
+        connection.execute(
+            text("SELECT public.job_deny(:kind,:id)"), {"kind": kind, "id": resource}
+        )
+
+
+def dispatch(repo: Repository, resource: UUID, publish: Callable[[UUID], None]) -> None:
+    bounded(repo)
+    row = repo.session.scalar(
+        select(Outbox).where(Outbox.id == resource).with_for_update(skip_locked=True)
+    )
+    if row is None or row.published_at is not None:
+        return
+    job = get_job(repo, row.project_id, row.job_id, edit=True)
+    row.attempts += 1
+    if job.status not in TERMINAL:
+        publish(job.id)
+    # Publish -> commit gap intentionally allows duplicates, never lost intent.
+    row.published_at = clock(repo)
+    row.updated_at = row.published_at
+
+
+def tick(runtime: Engine, control: Engine, publish: Callable[[UUID], None]) -> None:
+    with control.connect() as connection:
+        pointers = connection.execute(text("SELECT * FROM public.job_pointers()")).all()
+    for kind, resource, actor, project in pointers:
+        try:
+            with worker_repository(
+                runtime,
+                actor_id=actor,
+                project_id=project,
+                permission=Permission.EDIT,
+                request_id=resource,
+            ) as repo:
+                bounded(repo)
+                if kind == "outbox":
+                    dispatch(repo, resource, publish)
+                elif kind == "job":
+                    job = get_job(repo, project, resource, edit=True)
+                    recover(repo, job)
+                    job.updated_at = clock(repo)
+                elif kind == "schedule":
+                    row = repo.session.scalar(
+                        select(Schedule)
+                        .where(Schedule.id == resource)
+                        .with_for_update(skip_locked=True)
+                    )
+                    if row:
+                        run_schedule(repo, row)
+        except AccessError as error:
+            if error.status in {403, 404}:
+                deny(control, kind, resource)
+            # Quota pressure leaves a due schedule intact until a slot opens.
+        except Exception:
+            # Never log SQL/Redis exception text, DSNs, payloads or credentials.
+            logger.warning("JOB_CONTROL_ACTION_FAILED")
+
+
+def control_loop(stop: Event, publish: Callable[[UUID], None]) -> None:
+    while not stop.is_set():
+        try:
+            tick(local_engine(), control_engine(), publish)
+        except Exception:
+            logger.warning("JOB_CONTROL_UNAVAILABLE")
+        stop.wait(1)
