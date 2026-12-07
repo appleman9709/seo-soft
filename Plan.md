@@ -1,6 +1,6 @@
 # План реализации SEO Optimus AI
 
-Обновлено: 07.12.2026. T00/T01/T02 DONE. T03 IN_PROGRESS: synthetic provider gateway и accounting реализованы, расширенная приёмка выполняется; см. 4.15.
+Обновлено: 07.12.2026. T00/T01/T02/T03 DONE. T03: synthetic provider gateway и accounting, полная local acceptance и remote CI PASS; см. 4.15. Следующий ID — T04 (не начат).
 
 ## 1. Основание и текущее состояние
 
@@ -17,7 +17,7 @@
 - Ошибки `python3`, `make`, `git` и `xcode-select` внутри песочницы не подтвердили отсутствие Developer Tools на компьютере. Вне песочницы эти инструменты работают; переустановка Developer Tools не потребовалась.
 - История Git не проверялась: локальный каталог Git отсутствует, инициализация в шагах 1–3 не проводилась.
 
-Завершены шаги 1–9 раздела 4.1. История T00 — 4.3–4.12; T01 — 4.13; текущая реализация и приемка T02 — 4.14. Статусы и evidence — в [TASKS.md](./TASKS.md).
+Завершены шаги 1–9 раздела 4.1. История T00 — 4.3–4.12; T01 — 4.13; T02 — 4.14; текущая реализация и приёмка T03 — 4.15. Статусы и evidence — в [TASKS.md](./TASKS.md).
 
 ## 2. Цель и границы поставки
 
@@ -1012,8 +1012,8 @@ UI jobs drawer/reconnect UX — T04; cron/calendar DST и production supervisor 
 
 ### 4.15. T03 — provider gateway и контроль расходов
 
-Дата начала: 07.12.2026. Исполнитель: Codex. Статус: **IN_PROGRESS**.
-Зависимость T02 закрыта. Следующий вертикальный срез выполняется только в T03.
+Начало / завершение: 07.12.2026. Исполнитель: Codex. Статус: **DONE**.
+Зависимость T02 и обязательная local/remote приёмка T03 закрыты; T04 не начат.
 
 Реализация: закрытый capability registry; конфигурационный synthetic rate card;
 scoped secret-store abstraction; quote с expiry/hash/rate version; атомарные
@@ -1023,7 +1023,7 @@ durable provider intent, fencing, retry только после подтверж
 read-only reconciliation. Unknown стоимость остаётся null и удерживает резерв
 включая следующий UTC месяц, отмену и отзыв прав. Live providers/CMS выключены.
 
-Локальная приёмка завершена; обязательный remote CI пока ожидается, DONE не выставлен.
+Локальная и обязательная remote приёмка завершены; блокеров T03 нет.
 
 | Проверка 07.12.2026 | Результат |
 |---|---|
@@ -1033,6 +1033,16 @@ read-only reconciliation. Unknown стоимость остаётся null и у
 | `make test-e2e` | 6 Chromium passed, 7.1 s; 1440/768/375, project switch/deep links, cleanup LOCAL_APPS_STOPPED |
 | `git diff --check`, credential scan 42 source files | PASS; actual local credentials в исходниках отсутствуют; .env/.data/build/cache не публикуются |
 | Editor diagnostics изменённого web config | No errors |
+| Backend wheel, `T03_WHEEL_RESOURCE_OK` | PASS: packaged synthetic rate card точно совпадает с исходником; binary остаётся ignored cache |
+| GitHub CI checks / local-stack | Оба SUCCESS, [run 47830981234](https://github.com/appleman9709/seo-soft/actions/runs/47830981234); code SHA [efc8f0ce051b872cdfa1e4f250b326841950e4f3](https://github.com/appleman9709/seo-soft/commit/efc8f0ce051b872cdfa1e4f250b326841950e4f3) |
+
+Remote Ubuntu evidence: checks — 123 unit, 50 Node, 4 security, 1 load,
+lint/types/build/drift PASS; local-stack — 45 integration + 1 explicit recreate
+skip (он PASS локально в 46/0), 70.45 s; 6 Chromium e2e, 13.4 s,
+LOCAL_APPS_STOPPED и runner cleanup SUCCESS. [Draft PR #26](https://github.com/appleman9709/seo-soft/pull/26)
+поверх T02; ветка `codex/t03-provider-gateway-cost`. Merge/deploy не выполнялись.
+После code acceptance закрывающий commit меняет только Plan/TASKS; финальный CI
+этой ветки проверяется отдельно, ссылки доступны в PR.
 
 Основные файлы: [gateway/accounting/runtime](./packages/backend/src/seo_optimus_backend/usage/),
 [API](./apps/api/src/seo_optimus_api/usage.py), [jobs integration](./packages/backend/src/seo_optimus_backend/jobs/),
@@ -1058,7 +1068,7 @@ Notices — persistent scoped API records без внешней доставки
 Schedules остаются checkpoint-only; paid schedule policy — T23+. При неизвестном
 исходе до фактического submit (crash после intent) резерв консервативно удерживается
 до достоверной сверки: отсутствие provider record не разрешает повторную отправку.
-Production/CMS/live API не подключались; текущий CI gate будет зафиксирован ниже.
+Production/CMS/live API не подключались. Следующий ID — T04 (TODO).
 
 ## 5. Этапы реализации и условия перехода
 
@@ -1115,7 +1125,7 @@ Production/CMS/live API не подключались; текущий CI gate б
 До соответствующих задач требуется конкретизация контрактов, пока описанных укрупненно:
 
 - T01: схемы CRUD/membership/domain verification/permission matrix закреплены в API/DATABASE/SECURITY (4.13); локальная и remote CI приемка пройдены.
-- T02/T03: domain enums для типов и состояний сущностей; хранение quotes и их связь с reservation; граница постановки job и резервирования в одной транзакции.
+- T02/T03: domain enums, quote/reservation связь и единая транзакция job/reservation закреплены в API/DATABASE и миграциях 0003/0004; приёмка закрыта (4.14–4.15).
 - T08/T09: контракты сравнения аудитов, issue detail/retest, расширенная модель coverage и lineage продолжения.
 - T18: безопасный upload/finalize, approval версий источников и удаление данных из vectors/objects/caches.
 - T29–T33: типизированные patches, capability matrix адаптеров и представление ограниченной auto policy без обхода approval.
@@ -1162,7 +1172,7 @@ Production/CMS/live API не подключались; текущий CI gate б
 
 После каждого Txx обновлять шаблон статуса в [TASKS.md](./TASKS.md): status, owner, даты, acceptance evidence, измененные файлы, ограничения и следующая зависимость. При незакрытой обязательной приемке задача остается IN_PROGRESS или BLOCKED с объяснением; готовность отдельных частей не равна DONE.
 
-**T00/T01/T02 — DONE, 07.12.2026. T03 — IN_PROGRESS.** Реализация и текущая
-приёмка T03 — 4.15. После её закрытия следующий ID — **T04**.
-Production/live providers/CMS не подключались; PR #25 остаётся draft,
-merge не выполнялся.
+**T00/T01/T02/T03 — DONE, 07.12.2026.** Реализация, проверки, исправленные
+ошибки и ограничения T03 — 4.15. Следующий ID — **T04**, не начат.
+Production/live providers/CMS не подключались; PR #26 остаётся draft,
+merge/deploy не выполнялись.
