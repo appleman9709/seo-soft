@@ -1,6 +1,6 @@
 # План реализации SEO Optimus AI
 
-Обновлено: 07.12.2026. T00/T01 DONE, T02 IN_PROGRESS: финальная regression-проверка versioned schedule key; см. 4.14. T03 не начат.
+Обновлено: 07.12.2026. T00/T01/T02 DONE. Локальная приемка и remote CI T02 с schedule regression пройдены; см. 4.14. Следующий ID — T03 (не начат).
 
 ## 1. Основание и текущее состояние
 
@@ -934,10 +934,10 @@ service cleanup SUCCESS. Локальные fixtures первого failed brows
 
 ### 4.14. T02 — durable job engine
 
-Дата: 07.12.2026. Статус: **IN_PROGRESS**: первая локальная/remote приемка PASS;
-после финального review добавлен regression для изменения расписания с прежним окном.
+Дата: 07.12.2026. Статус: **DONE**: локальная/remote приемка PASS, включая
+regression для изменения расписания с прежним окном.
 Повторные local lint/typecheck/build/integration PASS: 29 passed + 1 recreate skip,
-39.11 s; recreate ранее отдельно PASS. Финальный remote CI ожидается.
+39.11 s; recreate ранее отдельно PASS. Финальный remote CI также PASS.
 
 Срез: PostgreSQL jobs/steps/events/outbox/schedules, migration 0003 с forced RLS,
 canonical idempotency и pending quota, сохраненные actor/project, worker permission
@@ -976,13 +976,15 @@ Cron/calendar DST отложены явно; timezone используется �
 | `make test-e2e` | PASS; 6 Chromium, 7.0 s, LOCAL_APPS_STOPPED |
 | Fresh/0002→0003 upgrade, repeat upgrade, Alembic check | PASS в disposable UUID DB; сохранен user из предыдущей schema и preexisting value |
 | Crash/duplicates/reconnect/cancel/roles/control | PASS в integration: abrupt subprocess exit после commit lease, resume с checkpoint, stale token rejected, publish/commit gap, repeated deliveries, cancel running, max recovery, unknown outcome, concurrent same-key submissions, quota, revoked scope |
-| Remote CI Ubuntu 24.04 x64 | PASS; checks + local-stack, [run 47798615587](https://github.com/appleman9709/seo-soft/actions/runs/47798615587), code SHA da5c26d1ced9d51da82cf7ba369587b97af60e91 |
+| Remote CI Ubuntu 24.04 x64 | PASS; checks + local-stack, [run 47805506055](https://github.com/appleman9709/seo-soft/actions/runs/47805506055), final code SHA 216ddb0263ee40794c2103e7c3de17e554dec9f3 |
 
-Remote evidence: 110 Python unit (6.69 s), 49 Node, 4 security/1 load, strict checks/
-build/drift; 29 integration PASS + 1 явно отключенный recreate (54.70 s), 6 Chromium
-e2e (14.8 s), LOCAL_APPS_STOPPED. Recreate/readback отдельно PASS локально, поэтому
-CI skip не скрывает непроведенную обязательную проверку. Этот run относится к первой
-версии кода; после review schedule key добавлена версия. Повторная приемка ожидается.
+Remote evidence: 110 Python unit, 49 Node, 4 security/1 load, strict checks/
+build/drift; 29 integration PASS + 1 явно отключенный recreate (52.42 s), 6 Chromium
+e2e (13.5 s), LOCAL_APPS_STOPPED. Recreate/readback отдельно PASS локально, поэтому
+CI skip не скрывает непроведенную обязательную проверку. Первый
+[run 47798615587](https://github.com/appleman9709/seo-soft/actions/runs/47798615587)
+прошел до финального review; последняя версия включает исправление schedule key.
+Блокеров приемки T02 нет. После code acceptance меняется только документация.
 Source credential scan для 30 измененных файлов PASS, editor diagnostics без ошибок.
 [Draft PR #25](https://github.com/appleman9709/seo-soft/pull/25), ветка
 codex/t02-durable-jobs поверх T01; merge/production deploy не выполнялись.
@@ -999,7 +1001,7 @@ regression и полный local integration PASS.
 | Первый focused integration вызван без opt-in env и дал 8 skips | Не засчитан; повтор с RUN_LOCAL_MIGRATION_TESTS=1 дал 8 PASS, финальный полный запуск дал 30 PASS без skips |
 | Lock project row потребовал бы editor UPDATE settings | До приемки заменен на транзакционный advisory lock; concurrent enqueue и role tests PASS |
 | Промежуточный полный прогон остановился на одной длинной SQL fixture строке | Строка разделена; финальный полный прогон PASS |
-| Изменение schedule input с прежним next_run_at могло оставить schedule на idempotency conflict | Добавлен version в run key и regression; повторные local strict checks/build/integration PASS, финальный CI ожидается |
+| Изменение schedule input с прежним next_run_at могло оставить schedule на idempotency conflict | Исправлено: version в run key; regression, повторные local strict checks/build/integration и финальный CI PASS |
 
 Ограничения: приемка engine использует только явные synthetic diagnostics, без SEO,
 LLM, GSC, paid submit или CMS. Provider quote/reservation/reconciliation — T03;
@@ -1110,7 +1112,7 @@ UI jobs drawer/reconnect UX — T04; cron/calendar DST и production supervisor 
 
 После каждого Txx обновлять шаблон статуса в [TASKS.md](./TASKS.md): status, owner, даты, acceptance evidence, измененные файлы, ограничения и следующая зависимость. При незакрытой обязательной приемке задача остается IN_PROGRESS или BLOCKED с объяснением; готовность отдельных частей не равна DONE.
 
-**T00/T01 — DONE, T02 — IN_PROGRESS, 07.12.2026.** Первая локальная/remote приемка
-пройдена; финальная schedule regression проверяется. Реализация, проверки, ошибки — 4.14.
+**T00/T01/T02 — DONE, 07.12.2026.** Локальная/remote приемка с финальной schedule
+regression пройдена. Реализация, проверки, ошибки и ограничения — 4.14.
 Следующий ID — **T03**, не начат. Production/live providers/CMS
 не подключались; PR #25 остается draft, merge не выполнялся.
