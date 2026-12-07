@@ -903,6 +903,22 @@ def test_jobs_scheduler_revocation_and_control_privileges(
         assert (
             len(client.get(path + "/jobs", headers=auth("owner")).json()["items"]) == 1
         )
+        # An owner can revise the configuration and intentionally reuse a prior
+        # window. That is a new versioned intent, not a conflicting old run key.
+        revision = client.get(path + "/schedules", headers=auth("owner")).json()[
+            "items"
+        ][0]["version"]
+        changed = client.patch(
+            path + "/schedules/" + sid,
+            headers={**auth("owner"), "If-Match": f'"{revision}"'},
+            json={**spec, "job": {"units": 3}},
+        )
+        assert changed.status_code == 200, changed.text
+        tick(identity_engine, jobs_control, lambda jid: None)
+        tick(identity_engine, jobs_control, lambda jid: None)
+        assert (
+            len(client.get(path + "/jobs", headers=auth("owner")).json()["items"]) == 2
+        )
         # Revoked original submitter must never execute, even when the queue
         # already contains their job. Control can fail only unauthorized work.
         other = auth("colleague")

@@ -1,6 +1,6 @@
 # План реализации SEO Optimus AI
 
-Обновлено: 07.12.2026. T00 и T01 DONE. T02 IN_PROGRESS: реализуется durable job engine; приемка ниже, в 4.14. T03 не начат.
+Обновлено: 07.12.2026. T00/T01 DONE, T02 IN_PROGRESS: финальная regression-проверка versioned schedule key; см. 4.14. T03 не начат.
 
 ## 1. Основание и текущее состояние
 
@@ -934,7 +934,10 @@ service cleanup SUCCESS. Локальные fixtures первого failed brows
 
 ### 4.14. T02 — durable job engine
 
-Дата: 07.12.2026. Статус: **IN_PROGRESS**, локальная приемка пройдена; remote CI ожидается.
+Дата: 07.12.2026. Статус: **IN_PROGRESS**: первая локальная/remote приемка PASS;
+после финального review добавлен regression для изменения расписания с прежним окном.
+Повторные local lint/typecheck/build/integration PASS: 29 passed + 1 recreate skip,
+39.11 s; recreate ранее отдельно PASS. Финальный remote CI ожидается.
 
 Срез: PostgreSQL jobs/steps/events/outbox/schedules, migration 0003 с forced RLS,
 canonical idempotency и pending quota, сохраненные actor/project, worker permission
@@ -973,7 +976,20 @@ Cron/calendar DST отложены явно; timezone используется �
 | `make test-e2e` | PASS; 6 Chromium, 7.0 s, LOCAL_APPS_STOPPED |
 | Fresh/0002→0003 upgrade, repeat upgrade, Alembic check | PASS в disposable UUID DB; сохранен user из предыдущей schema и preexisting value |
 | Crash/duplicates/reconnect/cancel/roles/control | PASS в integration: abrupt subprocess exit после commit lease, resume с checkpoint, stale token rejected, publish/commit gap, repeated deliveries, cancel running, max recovery, unknown outcome, concurrent same-key submissions, quota, revoked scope |
-| Remote CI | Ожидается; DONE пока не выставлен |
+| Remote CI Ubuntu 24.04 x64 | PASS; checks + local-stack, [run 47798615587](https://github.com/appleman9709/seo-soft/actions/runs/47798615587), code SHA da5c26d1ced9d51da82cf7ba369587b97af60e91 |
+
+Remote evidence: 110 Python unit (6.69 s), 49 Node, 4 security/1 load, strict checks/
+build/drift; 29 integration PASS + 1 явно отключенный recreate (54.70 s), 6 Chromium
+e2e (14.8 s), LOCAL_APPS_STOPPED. Recreate/readback отдельно PASS локально, поэтому
+CI skip не скрывает непроведенную обязательную проверку. Этот run относится к первой
+версии кода; после review schedule key добавлена версия. Повторная приемка ожидается.
+Source credential scan для 30 измененных файлов PASS, editor diagnostics без ошибок.
+[Draft PR #25](https://github.com/appleman9709/seo-soft/pull/25), ветка
+codex/t02-durable-jobs поверх T01; merge/production deploy не выполнялись.
+Финальный review обнаружил idempotency conflict при редактировании schedule с тем же
+окном и иным input. Исправление: schedule version входит в run key; regression
+проверяет новый запуск измененной версии и отсутствие дубля при повторном tick;
+regression и полный local integration PASS.
 
 Ошибки и исправления:
 
@@ -983,13 +999,14 @@ Cron/calendar DST отложены явно; timezone используется �
 | Первый focused integration вызван без opt-in env и дал 8 skips | Не засчитан; повтор с RUN_LOCAL_MIGRATION_TESTS=1 дал 8 PASS, финальный полный запуск дал 30 PASS без skips |
 | Lock project row потребовал бы editor UPDATE settings | До приемки заменен на транзакционный advisory lock; concurrent enqueue и role tests PASS |
 | Промежуточный полный прогон остановился на одной длинной SQL fixture строке | Строка разделена; финальный полный прогон PASS |
+| Изменение schedule input с прежним next_run_at могло оставить schedule на idempotency conflict | Добавлен version в run key и regression; повторные local strict checks/build/integration PASS, финальный CI ожидается |
 
 Ограничения: приемка engine использует только явные synthetic diagnostics, без SEO,
 LLM, GSC, paid submit или CMS. Provider quote/reservation/reconciliation — T03;
 UI jobs drawer/reconnect UX — T04; cron/calendar DST и production supervisor не
 реализованы. Bootstrap security/load не подтверждают будущие SSRF/AI/CMS/SLO gates.
 Состояния и контрольные точки сохраняются в SQL; production HA/restore не заявляются.
-Следующий ID после зеленого CI — T03; зависимые задачи не начинались.
+Следующий ID — **T03**; зависимые задачи не начинались.
 
 ## 5. Этапы реализации и условия перехода
 
@@ -1093,7 +1110,7 @@ UI jobs drawer/reconnect UX — T04; cron/calendar DST и production supervisor 
 
 После каждого Txx обновлять шаблон статуса в [TASKS.md](./TASKS.md): status, owner, даты, acceptance evidence, измененные файлы, ограничения и следующая зависимость. При незакрытой обязательной приемке задача остается IN_PROGRESS или BLOCKED с объяснением; готовность отдельных частей не равна DONE.
 
-**T00 и T01 — DONE, T02 — IN_PROGRESS, 07.12.2026.** Локальная приемка T02
-пройдена; remote CI ожидается. Реализация, проверки, ошибки и ограничения — 4.14.
-Следующий ID после приемки — **T03**, не начат. Production/live providers/CMS
-не подключались; merge не выполнялся.
+**T00/T01 — DONE, T02 — IN_PROGRESS, 07.12.2026.** Первая локальная/remote приемка
+пройдена; финальная schedule regression проверяется. Реализация, проверки, ошибки — 4.14.
+Следующий ID — **T03**, не начат. Production/live providers/CMS
+не подключались; PR #25 остается draft, merge не выполнялся.

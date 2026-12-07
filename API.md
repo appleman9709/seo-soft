@@ -130,7 +130,8 @@ GET/POST `/p/schedules`, PATCH `/p/schedules/{id}`: R/owner/owner, PATCH If-Matc
 response ETag. Typed job, interval_seconds 60–2678400, aware next_run_at, IANA timezone,
 enabled=false default. Интервалы UTC; timezone для отображения. Пропущенные окна
 coalesce в один запуск; cadence сохраняется. Schedule ID + сохраненное окно дают
-unique run key; job/outbox и next_run_at меняются атомарно под row lock.
+unique run key вместе с version; изменение конфигурации с прежним окном — новый
+versioned intent. Job/outbox и next_run_at/version меняются атомарно под row lock.
 Cron/calendar DST и paid schedule types пока отсутствуют — явное уточнение каталога.
 
 ### Каталог остальных endpoints (план)

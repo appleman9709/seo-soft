@@ -319,7 +319,10 @@ def run_schedule(repo: Repository, schedule: Schedule) -> None:
     window = schedule.next_run_at
     from uuid import NAMESPACE_URL, uuid5
 
-    key = uuid5(NAMESPACE_URL, f"schedule:{schedule.id}:{window.isoformat()}")
+    key = uuid5(
+        NAMESPACE_URL,
+        f"schedule:{schedule.id}:{schedule.version}:{window.isoformat()}",
+    )
     submit(repo, schedule.project_id, CheckpointInput.model_validate(schedule.job), key)
     # Coalesce missed windows; preserve cadence in UTC rather than unbounded catch-up.
     missed = int((now - window).total_seconds()) // schedule.interval_seconds + 1
