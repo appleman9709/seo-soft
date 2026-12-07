@@ -41,6 +41,13 @@ CMS approval, SSRF fetcher и полный security gate остаются отд
 
 OIDC with validated issuer/audience/signature/exp/nonce as appropriate; browser session Secure HttpOnly SameSite cookies via BFF or vetted auth flow, CSRF for unsafe cookie-based requests; no JWT in localStorage if avoidable. Require MFA for Owner/Approver in production (provider support). Roles: Owner manages project/integrations/policy/budget, Editor creates jobs/drafts/proposals, Approver reads/reviews/applies, Viewer reads/exports. Owner can act in all roles but cannot bypass policy. For high-risk changes separation of duties (creator != approver), require distinct authorized human reviewer; if single-user workspace block high-risk publish. All roles project membership constrained; service tokens narrow scopes. Revoke access immediately for new calls and recheck before worker actions. Rate limit login/invites/exports/jobs. Audit administrative changes.
 
+T02: отдельный control login без table grants/групп исполняет только три узких
+functions. Opaque pointers не попадают в API/logs. Queue args — job UUID; saved
+actor/project из SQL, worker_repository проверяется перед каждым batch. Revoked
+scope завершается fail-closed через job_deny. Lease token/expiry fence stale worker;
+unknown provider outcome блокирует resubmit. Платные/CMS handlers отсутствуют.
+Grants — [0003 RLS](./infra/migrations/versions/0003_jobs_rls.sql).
+
 ## 3. Secrets and network
 
 T00, шаг 6: [.env.example](./.env.example) содержит только безопасные значения,

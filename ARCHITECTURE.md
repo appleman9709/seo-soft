@@ -72,6 +72,31 @@ Queues: control (scheduler/outbox), crawl-http, crawl-js, gsc, serp, llm, cms. P
 
 Retries: exponential jitter for transient 429/5xx/network, respect Retry-After, max 3 attempts initial; 401 refresh once then reconnect, 403 permanent, validation permanent. Paid submission unknown outcome → reconciliation, never blind retry. DLQ logically persisted in job/steps, with operator replay authorized and linked to original. No retry of canceled steps. Estimate and reserve cost before external calls; ledger actual cost, release residual. Unknown billing conservatively reserve until reconciliation.
 
+### T02: фактический локальный engine (07.12.2026)
+
+[jobs](./packages/backend/src/seo_optimus_backend/jobs/) сохраняет job/step/events/outbox/
+schedules в PostgreSQL. Только synthetic system.checkpoint; provider handlers — T03.
+Submission/event/outbox атомарны; project advisory lock сериализует idempotency/quota
+без выдачи editor права UPDATE project. Общего default deadline нет.
+Celery jobs.execute получает только UUID, acks_late/reject_on_worker_lost/ignore_result.
+Один bounded batch сохраняет checkpoint и следующий outbox. Lease 30 s + случайный
+token fence не дают устаревшему worker записать результат. Heartbeat при claim/checkpoint;
+каждый batch reauthorizes membership. Повторная доставка сериализуется job row lock.
+Reaper: expired lease → retry_wait, backoff 2/4/8 s, максимум 3 восстановления → failed.
+Queued job с потерянным broker message переотправляется через SQL outbox после 30 s.
+Unknown provider outcome блокирует resubmit; reconciliation/retry gateway — T03.
+
+Local worker запускает daemon control thread с шагом 1 s: bounded discovery/outbox/
+reaper/scheduler. После рестарта читает SQL truth. Отдельный control login не читает
+tenant tables: только opaque pointers и узкая revocation cleanup function. Действия
+используют runtime + worker_repository с сохраненным actor/project. Нет payload/scope
+logs или raw exceptions. Production supervisor/разделение очередей — последующие gates.
+SSE finite replay и polling проверяют scope при reconnect. Interval schedules coalesce
+missed UTC windows; cron/calendar DST не поддерживаются. Новых зависимостей нет.
+Проверены 07.12.2026 официальные [Celery tasks](https://docs.celeryq.dev/en/stable/userguide/tasks.html),
+[configuration](https://docs.celeryq.dev/en/stable/userguide/configuration.html) и
+[SQLAlchemy locking](https://docs.sqlalchemy.org/en/21/core/selectable.html).
+
 ## 4. Pipelines
 ### 4.1 Crawl + audit
 Seed verified start URL/sitemap; safe DNS and redirect validation; fetch robots, sitemap indexes bounded; frontier dedupe by normalized URL, retain original. Extract status, content type, robots, canonical, hreflang, meta, headings, text hash, schema, links; HTML parse first. Select JS when rendered content materially absent; compare rendered/raw; no execution with privileged network. Save raw artifact hash/TTL and normalized snapshot. Build graph; deterministic rule registry with rule_id/version, required observations, result (pass/fail/unknown/not_applicable), evidence and test fixtures. Detect template duplicates using normalized content and similarity with manual review. Group by issue and affected URLs; compute priority per PRD. GSC overlay optional (explicit unknown if unavailable). PSI sampled by template; distinguish lab/field data, not imply site-wide CWV. Full is default; quick limits scope, not wall-clock runtime. Persist frontier, URL state, completed rule batches and checkpoints in PostgreSQL; process bounded batches with lease/heartbeat, recover unfinished work after worker restart, dedupe persisted outputs and paid operations. Finalize when frontier and rule batches are exhausted within agreed scope. Per-project URL/depth/byte/cost caps, per-request and per-batch timeouts, optional explicitly configured overall deadline (null by default for audits). On safety limit or unrecoverable missing coverage, stop enqueue and finalize partial with reasons and checkpoint; allow authorized continuation with revised limits and budget. Benchmark 500 and 5,000 URL fixtures per NFR-01; record duration, throughput, memory and coverage, no fixed total runtime threshold. Show elapsed time, stage and coverage; ETA only if estimable.

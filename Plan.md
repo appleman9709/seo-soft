@@ -1,6 +1,6 @@
 # План реализации SEO Optimus AI
 
-Обновлено: 07.12.2026. T00 и T01 DONE. Локальная приемка и remote CI T01 пройдены; см. 4.13. Следующий ID — T02 (не начат).
+Обновлено: 07.12.2026. T00 и T01 DONE. T02 IN_PROGRESS: реализуется durable job engine; приемка ниже, в 4.14. T03 не начат.
 
 ## 1. Основание и текущее состояние
 
@@ -17,7 +17,7 @@
 - Ошибки `python3`, `make`, `git` и `xcode-select` внутри песочницы не подтвердили отсутствие Developer Tools на компьютере. Вне песочницы эти инструменты работают; переустановка Developer Tools не потребовалась.
 - История Git не проверялась: локальный каталог Git отсутствует, инициализация в шагах 1–3 не проводилась.
 
-Завершены шаги 1–9 раздела 4.1. История T00 — 4.3–4.12; текущая реализация T01, проверки и ошибки — 4.13. Статусы и evidence — в [TASKS.md](./TASKS.md). T02 не начат.
+Завершены шаги 1–9 раздела 4.1. История T00 — 4.3–4.12; T01 — 4.13; текущая реализация и приемка T02 — 4.14. Статусы и evidence — в [TASKS.md](./TASKS.md).
 
 ## 2. Цель и границы поставки
 
@@ -932,6 +932,65 @@ service cleanup SUCCESS. Локальные fixtures первого failed brows
 также отключены scoped repository cleanup; текущие browser fixtures закрывает afterEach.
 После code acceptance меняется только итоговая документация; обязательные gates не ослаблены.
 
+### 4.14. T02 — durable job engine
+
+Дата: 07.12.2026. Статус: **IN_PROGRESS**, локальная приемка пройдена; remote CI ожидается.
+
+Срез: PostgreSQL jobs/steps/events/outbox/schedules, migration 0003 с forced RLS,
+canonical idempotency и pending quota, сохраненные actor/project, worker permission
+recheck, lease/heartbeat/token fencing, reaper с bounded recovery, cooperative cancel,
+linked retry с запретом unknown outcome, finite SSE replay/JSON poll, interval scheduler.
+Единственный handler — явно synthetic system.checkpoint; внешние/платные/CMS вызовы
+отсутствуют. Control login имеет только bounded opaque discovery/revocation functions.
+Cron/calendar DST отложены явно; timezone используется для отображения UTC cadence.
+Контракты согласованы в API/DATABASE/ARCHITECTURE/SECURITY; UI drawer остается T04.
+
+Реализованная приемка:
+
+- [Модели/сервис/runtime](./packages/backend/src/seo_optimus_backend/jobs/): atomic
+  enqueue/event/outbox, pending cap 20, canonical UUID key/hash, saved actor scope,
+  row locks, token fencing, bounded SQL statement/lock timeout (не общий deadline),
+  heartbeat/checkpoints, lost-message redrive, retry_wait 2/4/8 s, recovery exhaustion.
+- [API](./apps/api/src/seo_optimus_api/jobs.py): 202 + Location, bounded list/snapshot,
+  cancel, linked retry, unknown-outcome guard, SSE sequence/reconnect и JSON polling;
+  typed interval schedules с If-Match, UTC cadence, coalesced missed windows.
+- [Миграция](./infra/migrations/versions/0003_jobs.py): пять таблиц, composite FK,
+  FORCE RLS, append-only events, restricted control discovery/revocation cleanup.
+  [Local setup](./scripts/init_local_identity.py) сохраняет существующие credentials,
+  создает отдельный private control password и проверяет оба непривилегированных login.
+- [Worker](./apps/worker/src/seo_optimus_worker/): Celery IDs only, late ack,
+  bounded synthetic batches, restartable outbox/reaper/scheduler control loop;
+  SQL/Redis exceptions не выводят raw credentials/payload.
+- [Контракты](./packages/contracts/) regenerated; API/DATABASE/ARCHITECTURE/SECURITY/
+  README согласованы. [Makefile](./Makefile) мигрирует локальную схему перед integration.
+
+| Проверка | Результат 07.12.2026 |
+|---|---|
+| `make infra-up migrate openapi` | PASS; migration 0003, schema/client generated + drift check |
+| `make lint typecheck test` | PASS; ruff/format/ESLint, mypy 54 files, strict TS; 110 Python unit + 49 Node |
+| `make test-security test-load` | PASS; 4 bootstrap security + 1 deterministic bootstrap load |
+| `RUN_LOCAL_INFRA_RECREATE=1 make test-integration` | PASS; 30 tests, 45.89 s, без skips, recreate/readback |
+| `make test-e2e` | PASS; 6 Chromium, 7.0 s, LOCAL_APPS_STOPPED |
+| Fresh/0002→0003 upgrade, repeat upgrade, Alembic check | PASS в disposable UUID DB; сохранен user из предыдущей schema и preexisting value |
+| Crash/duplicates/reconnect/cancel/roles/control | PASS в integration: abrupt subprocess exit после commit lease, resume с checkpoint, stale token rejected, publish/commit gap, repeated deliveries, cancel running, max recovery, unknown outcome, concurrent same-key submissions, quota, revoked scope |
+| Remote CI | Ожидается; DONE пока не выставлен |
+
+Ошибки и исправления:
+
+| Наблюдение | Состояние / решение |
+|---|---|
+| Первичный lint выявил длинные строки и порядок imports; mypy — неверную ignore-аннотацию DB clock | Исправлено форматированием/разбиением строк и явной проверкой datetime; итоговые strict checks PASS, проверки не ослаблялись |
+| Первый focused integration вызван без opt-in env и дал 8 skips | Не засчитан; повтор с RUN_LOCAL_MIGRATION_TESTS=1 дал 8 PASS, финальный полный запуск дал 30 PASS без skips |
+| Lock project row потребовал бы editor UPDATE settings | До приемки заменен на транзакционный advisory lock; concurrent enqueue и role tests PASS |
+| Промежуточный полный прогон остановился на одной длинной SQL fixture строке | Строка разделена; финальный полный прогон PASS |
+
+Ограничения: приемка engine использует только явные synthetic diagnostics, без SEO,
+LLM, GSC, paid submit или CMS. Provider quote/reservation/reconciliation — T03;
+UI jobs drawer/reconnect UX — T04; cron/calendar DST и production supervisor не
+реализованы. Bootstrap security/load не подтверждают будущие SSRF/AI/CMS/SLO gates.
+Состояния и контрольные точки сохраняются в SQL; production HA/restore не заявляются.
+Следующий ID после зеленого CI — T03; зависимые задачи не начинались.
+
 ## 5. Этапы реализации и условия перехода
 
 Оценки взяты из [ROADMAP.md](./ROADMAP.md): для одного опытного разработчика с Codex, без календарных обязательств. Последовательный диапазон — 17–31 неделя; уточнять после T00 и первых измерений. Возможность независимых ветвей ниже описывает зависимости, а не поручение запускать несколько агентов.
@@ -1034,6 +1093,7 @@ service cleanup SUCCESS. Локальные fixtures первого failed brows
 
 После каждого Txx обновлять шаблон статуса в [TASKS.md](./TASKS.md): status, owner, даты, acceptance evidence, измененные файлы, ограничения и следующая зависимость. При незакрытой обязательной приемке задача остается IN_PROGRESS или BLOCKED с объяснением; готовность отдельных частей не равна DONE.
 
-**T00 и T01 — DONE, 07.12.2026.** Локальная приемка и remote CI T01 пройдены;
-реализация, проверки, ошибки и ограничения — 4.13. Следующий ID — **T02**, не начат.
-Production/live providers/CMS не подключались; PR #24 остается draft, merge не выполнялся.
+**T00 и T01 — DONE, T02 — IN_PROGRESS, 07.12.2026.** Локальная приемка T02
+пройдена; remote CI ожидается. Реализация, проверки, ошибки и ограничения — 4.14.
+Следующий ID после приемки — **T03**, не начат. Production/live providers/CMS
+не подключались; merge не выполнялся.

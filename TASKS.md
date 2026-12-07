@@ -1,6 +1,6 @@
 # Backlog разработки SEO Optimus AI
 
-Версия 1.1 | Обновление 07.12.2026: T00 DONE, T01 DONE (локальная приемка и remote CI пройдены), T02–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
+Версия 1.1 | Обновление 07.12.2026: T00/T01 DONE, T02 IN_PROGRESS (local acceptance PASS; remote CI pending), T03–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
 
 ## R0 — Foundation
 | ID | Задача / размер | Depends | Deliverable и acceptance |
@@ -46,6 +46,21 @@
 - **CI evidence:** [PR #24](https://github.com/appleman9709/seo-soft/pull/24), code SHA [e2eb0722208b5927742d435671aee62a7e596c15](https://github.com/appleman9709/seo-soft/commit/e2eb0722208b5927742d435671aee62a7e596c15), [run 47765158818](https://github.com/appleman9709/seo-soft/actions/runs/47765158818) completed/success. Ubuntu checks: 95 unit/49 Node/4 security/1 load + strict checks/build/drift. Local-stack: MIGRATION_OK, 24 integration passed/1 explicit recreate skip (локально закрыт 25/0), 6 Chromium e2e (13.1 s), LOCAL_APPS_STOPPED и cleanup SUCCESS.
 - **Limitations:** production provider/MFA/TLS sessions/key rotation и migration principal до staging; local cookie Secure=false ограничен HTTP loopback. Scoped backup group не restore drill. Full UI/axe/SSRF/storage/jobs/CMS — отдельные задачи. Ветка codex/t01-auth-tenant-boundaries, PR draft поверх T00; merge не выполнялся. После code acceptance меняется только итоговая документация.
 - **Next dependency:** T02; не начат.
+
+### Статус T02 — 07.12.2026
+
+- **Status:** IN_PROGRESS, Codex.
+- **Scope:** durable SQL jobs/steps/events/outbox/schedules, Celery bounded batches,
+  lease/heartbeat/fencing/reaper, cancel/retry/idempotency, SSE/poll, interval schedules.
+  Только явно synthetic system.checkpoint; paid gateway — T03, jobs UI — T04.
+- **Evidence:** local lint/typecheck/build/drift PASS; 110 Python unit, 49 Node,
+  4 bootstrap security, 1 bootstrap load, 30 integration без skips/recreate (45.89 s),
+  6 Chromium e2e (7.0 s), LOCAL_APPS_STOPPED. Fresh/previous upgrade и preservation,
+  abrupt worker death/checkpoint recovery, fencing, duplicate publish/commit gap,
+  SSE reconnect, cooperative cancel, concurrent idempotency/quota, unknown outcome,
+  revoked roles и restricted control privileges PASS. Remote CI pending.
+  Файлы/ошибки/ограничения — [Plan.md, 4.14](./Plan.md#414-t02--durable-job-engine).
+- **Next dependency:** T03 после закрытия обязательных gates T02.
 
 ## R1 — MVP analytics
 | ID | Задача / размер | Depends | Deliverable и acceptance |

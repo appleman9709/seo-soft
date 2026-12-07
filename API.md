@@ -101,6 +101,38 @@ Resolver: 3 s, максимум 20 RR/512 chars per RR; cooldown 60 s, зате�
 UQ/FK conflicts — sanitized 409 CONSTRAINT_CONFLICT. Внешних writes/jobs нет;
 quote/reservation/Idempotency-Key для T01 не требуются.
 
+### T02: реализованные jobs и schedules (07.12.2026)
+
+[Job API](./apps/api/src/seo_optimus_api/jobs.py) реализует GET/POST `/p/jobs`,
+GET `/p/jobs/{id}`, POST `/p/jobs/{id}/cancel` и `/retry`, GET `/events` (SSE),
+GET `/events/poll` (JSON). Enqueue/retry требуют editor/owner и UUID Idempotency-Key,
+возвращают 202 + Location + snapshot. Same key/canonical input/retry_of возвращает
+прежнюю job; иной input — 409 IDEMPOTENCY_CONFLICT. List/read/events требуют R,
+keyset UUID default 50/max 200, status enum. Лимит 20 pending jobs/project атомарен.
+
+Единственный handler — явно synthetic `system.checkpoint`: schema_version=1,
+synthetic=true, units 1–10000, batch_size 1–100, nullable aware deadline_at (default null).
+Это диагностика движка, не SEO-аудит. Arbitrary fields/types/URL/shell отвергаются.
+Snapshot: typed status, progress processed/discovered/elapsed_seconds/eta_seconds=null,
+cancel_requested, error_code, retry_of, result_ref и UTC lifecycle times. Cost/quote — T03.
+Queued/retry_wait cancel немедленный, running — cooperative после batch. Retry создает
+новую job только для failed/partial; input и явный deadline сохраняются. Изменение
+input требует новой job. Canceled/succeeded не повторяются. Unknown external outcome
+всегда блокирует resubmit (409 PROVIDER_OUTCOME_UNKNOWN).
+
+SSE — finite bounded replay с id=seq, event=job.*, retry=1000. Каждый reconnect с
+Last-Event-ID заново проверяет scope; SQL connection не удерживается между запросами.
+Poll: after>=0, limit<=200, items/next_cursor. При полном чтении клиент запоминает
+последний seq. Пустой SSE содержит keep-alive comment. Snapshot доступен отдельно.
+Browser jobs drawer/reconnect UX — T04.
+
+GET/POST `/p/schedules`, PATCH `/p/schedules/{id}`: R/owner/owner, PATCH If-Match,
+response ETag. Typed job, interval_seconds 60–2678400, aware next_run_at, IANA timezone,
+enabled=false default. Интервалы UTC; timezone для отображения. Пропущенные окна
+coalesce в один запуск; cadence сохраняется. Schedule ID + сохраненное окно дают
+unique run key; job/outbox и next_run_at меняются атомарно под row lock.
+Cron/calendar DST и paid schedule types пока отсутствуют — явное уточнение каталога.
+
 ### Каталог остальных endpoints (план)
 
 R=viewer and above, E=editor/owner (approver can read and approve; editing only if separately granted), A=approver/owner, O=owner. Actual check is permission set, not role ordering. Async endpoints use Jobs.

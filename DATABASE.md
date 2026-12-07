@@ -58,6 +58,28 @@ Audit append-only: runtime UPDATE/DELETE запрещены. Миграции я
 Fresh install, upgrade 0001→0002, rollback/recovery проверяются в UUID-БД.
 Destructive downgrade 0002 запрещен; backout требует reviewed forward migration.
 
+## T02: фактические jobs (07.12.2026)
+
+[0003_jobs](./infra/migrations/versions/0003_jobs.py) добавляет jobs/job_steps/job_events/
+outbox/schedules, immutable DDL/RLS snapshots; [ORM](./packages/backend/src/seo_optimus_backend/jobs/models.py)
+в Alembic metadata. Composite scope FK, ENABLE/FORCE RLS, owner migrate; runtime
+SELECT/INSERT/UPDATE только authorized project, mutations editor/owner. Events
+append-only; backup scoped read-only. Provider reservation/ledger остаются T03.
+Job: typed input JSONB, saved actor/request, canonical hash/key, composite retry_of,
+processed/event_seq/recoveries/available_at и lifecycle times. Step: lease token/expiry,
+attempts/input_hash/status/error. Unknown outcome — отдельный guard для запрета retry.
+Progress вычисляется из checkpoint/input. Outbox содержит только job FK/times/attempts;
+event type фиксирован engine. Schedule хранит typed job, interval/timezone/version.
+Это явное уточнение логической схемы ниже; provider_ref и произвольные payload не нужны.
+
+LOGIN seo_optimus_control без групп/superuser/BYPASSRLS/DDL/прямых table grants.
+Только job_pointers (max 200 opaque pointers), job_pointer(UUID), job_deny(kind,UUID).
+PUBLIC/app execution отозван. job_deny проверяет saved actor и может лишь fail revoked
+work, очистить lease, append finished event, закрыть outbox/disable revoked schedule.
+Авторизованные jobs функция не меняет. Functions fixed search_path, local operator
+ownership; production principal provisioning остается отдельным gate. Control secret
+private ignored runtime/control_password читает worker, не API. Downgrade требует review.
+
 ## 1. Соглашения
 UUID PK (`gen_random_uuid()`), `timestamptz` UTC, даты GSC — `date` в календаре провайдера. Money: `numeric(18,6)` USD, original currency/amount separately; counts `bigint`, position `numeric(10,4)`, URL/text UTF-8. JSONB для evidence, provider extensions и версионированных схем, не для основных связей. Все таблицы проекта включают `workspace_id`, `project_id`, `created_at`; изменяемые также `updated_at`. В таблицах ниже эти поля опущены. Обязательны NOT NULL кроме полей с `?`; `UQ` unique; `FK` foreign key. Для scoped FK использовать `(workspace_id,project_id,id)` с составным UQ, исключая cross-tenant references. Секреты — только `secret_ref`, не токены. Soft-delete на projects, физическое удаление по retention job. Immutable observations/versions не изменяются кроме статусов и retention.
 

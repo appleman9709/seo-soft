@@ -6,7 +6,7 @@ import secrets
 import psycopg
 from psycopg import sql
 
-from seo_optimus_backend.local import APP_ROLE, LocalServices
+from seo_optimus_backend.local import APP_ROLE, CONTROL_ROLE, LocalServices
 
 
 def main() -> None:
@@ -17,7 +17,7 @@ def main() -> None:
     directory.mkdir(mode=0o700, exist_ok=True)
     if directory.stat().st_mode & 0o077:
         raise ValueError("IDENTITY_SETUP_INVALID")
-    for filename in ("app_password", "auth_key"):
+    for filename in ("app_password", "auth_key", "control_password"):
         path = directory / filename
         if path.is_symlink():
             raise ValueError("IDENTITY_SETUP_INVALID")
@@ -43,6 +43,7 @@ def main() -> None:
             "seo_optimus_migrate",
             "seo_optimus_backup",
             APP_ROLE,
+            CONTROL_ROLE,
         ):
             existing = connection.execute(
                 "SELECT rolsuper, rolbypassrls, rolcreatedb, rolcreaterole, "
@@ -50,7 +51,9 @@ def main() -> None:
                 (role,),
             ).fetchone()
             if existing is not None:
-                if any(existing[:5]) or existing[5] != (role == APP_ROLE):
+                if any(existing[:5]) or existing[5] != (
+                    role in {APP_ROLE, CONTROL_ROLE}
+                ):
                     raise ValueError("IDENTITY_ROLE_REQUIRES_REVIEW")
             else:
                 connection.execute(
@@ -59,10 +62,15 @@ def main() -> None:
                         "NOCREATEROLE NOREPLICATION"
                     ).format(sql.Identifier(role))
                 )
-                if role == APP_ROLE:
+                if role in {APP_ROLE, CONTROL_ROLE}:
                     connection.execute(
                         sql.SQL("ALTER ROLE {} LOGIN PASSWORD {}").format(
-                            sql.Identifier(role), sql.Literal(password)
+                            sql.Identifier(role),
+                            sql.Literal(
+                                password
+                                if role == APP_ROLE
+                                else settings.control_password()
+                            ),
                         )
                     )
             inherited = connection.execute(
@@ -84,16 +92,25 @@ def main() -> None:
                 sql.Identifier(APP_ROLE)
             )
         )
-    with psycopg.connect(
-        host="127.0.0.1",
-        port=settings.config.postgres_port,
-        dbname="seo_optimus",
-        user=APP_ROLE,
-        password=password,
-        connect_timeout=2,
-    ) as connection:
-        if connection.execute("SELECT 1").fetchone() != (1,):
-            raise ValueError("IDENTITY_LOGIN_INVALID")
+        connection.execute(
+            sql.SQL("GRANT CONNECT ON DATABASE seo_optimus TO {}").format(
+                sql.Identifier(CONTROL_ROLE)
+            )
+        )
+    for role, credential in (
+        (APP_ROLE, password),
+        (CONTROL_ROLE, settings.control_password()),
+    ):
+        with psycopg.connect(
+            host="127.0.0.1",
+            port=settings.config.postgres_port,
+            dbname="seo_optimus",
+            user=role,
+            password=credential,
+            connect_timeout=2,
+        ) as connection:
+            if connection.execute("SELECT 1").fetchone() != (1,):
+                raise ValueError("IDENTITY_LOGIN_INVALID")
     print("LOCAL_IDENTITY_READY (existing credentials preserved)")
 
 

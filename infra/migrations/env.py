@@ -4,6 +4,9 @@ from alembic import context
 from sqlalchemy import Connection
 
 from seo_optimus_backend.identity.models import Base
+from seo_optimus_backend.jobs import models as jobs_models
+
+assert jobs_models.Job.metadata is Base.metadata
 
 config = context.config
 target_metadata = Base.metadata
