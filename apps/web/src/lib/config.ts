@@ -9,7 +9,7 @@ const fixedDefaults = {
   SEO_ENVIRONMENT: "local", SEO_PAID_INTEGRATIONS_ENABLED: "false",
   SEO_CMS_WRITES_ENABLED: "false", SEO_PAID_BUDGET_USD: "0", LIVE_PROVIDER_TESTS: "0",
 };
-const names = new Set([...Object.keys(portDefaults), ...Object.keys(fixedDefaults)]);
+const names = new Set([...Object.keys(portDefaults), ...Object.keys(fixedDefaults), "SEO_DEV_AUTH_ENABLED"]);
 
 export class ConfigurationError extends Error {
   constructor() { super("CONFIG_INVALID (values withheld)"); }
@@ -18,6 +18,7 @@ export class ConfigurationError extends Error {
 export type WebConfig = Readonly<{
   apiPort: number; webPort: number; postgresPort: number; redisPort: number; storagePort: number;
   environment: "local"; paidIntegrationsEnabled: false; cmsWritesEnabled: false;
+  devAuthEnabled: boolean;
   paidBudgetUsd: "0"; liveProviderTests: false;
 }>;
 
@@ -71,6 +72,8 @@ export function loadWebConfig(root?: string, environment: Readonly<Record<string
       if (value !== undefined && (names.has(key) || /^(SEO_|NEXT_PUBLIC_)/i.test(key))) raw[key] = value;
     }
     if (Object.keys(raw).some((key) => !names.has(key))) throw new ConfigurationError();
+    const devAuth = raw.SEO_DEV_AUTH_ENABLED ?? "false";
+    if (devAuth !== "true" && devAuth !== "false") throw new ConfigurationError();
     for (const [key, expected] of Object.entries(fixedDefaults)) {
       const value = raw[key] ?? expected;
       if (key === "SEO_PAID_BUDGET_USD" ? !/^0(?:\.0+)?$/.test(value) : value !== expected) {
@@ -89,6 +92,7 @@ export function loadWebConfig(root?: string, environment: Readonly<Record<string
       postgresPort: port("SEO_POSTGRES_PORT"), redisPort: port("SEO_REDIS_PORT"),
       storagePort: port("SEO_STORAGE_PORT"), environment: "local",
       paidIntegrationsEnabled: false, cmsWritesEnabled: false, paidBudgetUsd: "0", liveProviderTests: false,
+      devAuthEnabled: devAuth === "true",
     };
     if (new Set([config.apiPort, config.webPort, config.postgresPort, config.redisPort, config.storagePort]).size !== 5) {
       throw new ConfigurationError();

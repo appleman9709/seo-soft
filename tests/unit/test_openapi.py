@@ -20,7 +20,17 @@ def test_export_is_deterministic_and_matches_committed_schema() -> None:
     assert result == (ROOT / "packages/contracts/schemas/openapi.json").read_text()
     schema = json.loads(result)
     assert schema["openapi"].startswith("3.1.")
-    assert set(schema["paths"]) == {"/health/live", "/health/ready"}
+    assert {
+        "/health/live",
+        "/health/ready",
+        "/api/v1/me",
+        "/api/v1/workspaces",
+        "/api/v1/projects/{project_id}",
+    } <= set(schema["paths"])
+    assert schema["components"]["securitySchemes"]["HTTPBearer"]["scheme"] == "bearer"
+    assert schema["paths"]["/api/v1/projects/{project_id}"]["get"]["security"] == [
+        {"HTTPBearer": []}
+    ]
     assert schema["paths"]["/health/live"]["get"]["operationId"] == "healthLive"
     assert schema["paths"]["/health/ready"]["get"]["operationId"] == "healthReady"
     assert "503" in schema["paths"]["/health/ready"]["get"]["responses"]

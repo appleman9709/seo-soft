@@ -1,11 +1,12 @@
 """Explicit local connection only; never discover credentials or migrate at startup."""
 
 from alembic import context
-from sqlalchemy import Connection, MetaData
+from sqlalchemy import Connection
+
+from seo_optimus_backend.identity.models import Base
 
 config = context.config
-# No product tables until T01. Extensions are managed explicitly by the revision.
-target_metadata = MetaData()
+target_metadata = Base.metadata
 
 if context.is_offline_mode():
     context.configure(

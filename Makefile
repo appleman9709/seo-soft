@@ -59,7 +59,7 @@ test-integration: infra-up build
 browser-install:
 	$(PNPM) exec playwright install chromium
 
-test-e2e: infra-up build
+test-e2e: infra-up migrate build
 	$(PNPM) exec playwright test --config tests/e2e/playwright.config.ts
 	SEO_API_PORT=18100 SEO_WEB_PORT=13100 $(PYRUN) python -m scripts.check_local_stopped
 

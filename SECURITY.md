@@ -16,6 +16,29 @@
 | Data loss / corruption | backups, integrity, restore drill, retention | RPO/RTO exercise |
 
 ## 2. Identity / RBAC
+T01 (07.12.2026): [OIDCVerifier](./packages/backend/src/seo_optimus_backend/identity/auth.py)
+принимает только pinned RS256 keys и configured issuer/audience; проверяет signature,
+exp/iat/sub, неизвестные kid/alg/crit отклоняются. Token URLs не загружаются.
+Offline RSA fixtures не подтверждают production provider/login/MFA/key rotation.
+Local config запрещает production; fallback из OIDC в mock отсутствует.
+`SEO_DEV_AUTH_ENABLED=false` по умолчанию. Явное true включает два synthetic аккаунта
+без паролей; mock bearer подписан отдельным private random key, expires 30 min.
+Next BFF использует HttpOnly/SameSite=Strict cookie, без localStorage, no-store;
+Server Actions проверяют Origin по configured loopback web origin.
+Secure=false — явное исключение только для local HTTP loopback; production config
+недоступна. Logout удаляет cookie, bearer истекает через 30 min; production
+refresh/revocation protocol не реализован.
+
+[Repository](./packages/backend/src/seo_optimus_backend/identity/repository.py) проверяет
+active user/workspace/membership/project и permission set в каждой транзакции.
+Worker guard получает сохраненные actor/project IDs; T02 обязан вызывать его перед
+действием. Child IDs сверяются с обоими scope IDs; body не меняет trusted scope.
+Runtime не получает operator credentials. RLS/functions и local operator exception
+описаны в [DATABASE](./DATABASE.md#t01-фактическая-схема-07122026).
+Owner changes атомарно пишутся в append-only audit. DNS proof имеет cooldown,
+timeout и bounded results; HTTP к untrusted target отсутствует.
+CMS approval, SSRF fetcher и полный security gate остаются отдельными задачами.
+
 OIDC with validated issuer/audience/signature/exp/nonce as appropriate; browser session Secure HttpOnly SameSite cookies via BFF or vetted auth flow, CSRF for unsafe cookie-based requests; no JWT in localStorage if avoidable. Require MFA for Owner/Approver in production (provider support). Roles: Owner manages project/integrations/policy/budget, Editor creates jobs/drafts/proposals, Approver reads/reviews/applies, Viewer reads/exports. Owner can act in all roles but cannot bypass policy. For high-risk changes separation of duties (creator != approver), require distinct authorized human reviewer; if single-user workspace block high-risk publish. All roles project membership constrained; service tokens narrow scopes. Revoke access immediately for new calls and recheck before worker actions. Rate limit login/invites/exports/jobs. Audit administrative changes.
 
 ## 3. Secrets and network

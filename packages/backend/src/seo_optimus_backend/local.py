@@ -13,6 +13,7 @@ from seo_optimus_backend.config import (
 )
 
 PROBE_ROLE = "seo_optimus_probe"
+APP_ROLE = "seo_optimus_runtime"
 WORKER_NAME = "seo-optimus-bootstrap@localhost"
 BOOTSTRAP_QUEUE = "bootstrap"
 
@@ -32,6 +33,12 @@ class LocalServices:
 
     def postgres_password(self) -> str:
         return self._password("runtime/postgres_password")
+
+    def app_password(self) -> str:
+        return self._password("runtime/app_password")
+
+    def auth_key(self) -> str:
+        return self._password("runtime/auth_key")
 
     def redis_password(self) -> str:
         return self._password("compose/redis_password")

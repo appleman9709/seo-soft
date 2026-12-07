@@ -50,7 +50,58 @@ Offline [export](./scripts/export_openapi.py) формирует
 при генерации не вызываются. OpenAPI содержит только доступные operational endpoints,
 readiness 503 описан той же схемой. Типы клиента не заменяют runtime JSON/HTTP validation.
 
-### Планируемые business endpoints
+### T01: реализованные identity/project endpoints (07.12.2026)
+
+Business API реализован в [identity router](./apps/api/src/seo_optimus_api/identity.py);
+точные поля и ответы — в [OpenAPI](./packages/contracts/schemas/openapi.json).
+Все endpoints ниже, кроме dev-session, требуют Bearer. Недоступный ресурс — 404;
+недостаточное разрешение внутри доступного scope — 403. Ошибки не отражают input/SQL:
+`application/problem+json`, серверный request ID, `no-store`.
+
+| Endpoint | Разрешение / поведение |
+|---|---|
+| `POST /api/v1/auth/dev-session` | Явный local mock flag; account owner/colleague, token 30 min; 30 выдач/min/process, далее 429 + Retry-After |
+| `GET /api/v1/me` | Verified issuer/sub → UUID, auth_mode; без email/PII |
+| `GET/POST /api/v1/workspaces` | Свои активные пространства / создание с owner membership |
+| `GET/PATCH/DELETE /api/v1/workspaces/{workspace_id}` | Чтение / owner settings / owner disable |
+| `GET/PUT /api/v1/workspaces/{workspace_id}/members` | Owner: список / назначить или отключить зарегистрированного user_id |
+| `GET/POST /api/v1/workspaces/{workspace_id}/projects` | Доступные проекты / owner create |
+| `GET/PATCH/DELETE /api/v1/projects/{project_id}` | Чтение / owner settings / owner soft-delete |
+| `PUT /api/v1/projects/{project_id}/members` | Owner: user_id из активного workspace membership; owner имеет implicit доступ |
+| `DELETE /api/v1/projects/{project_id}/members/{user_id}` | Owner: убрать назначение проекта |
+| `GET/POST /api/v1/projects/{project_id}/markets` | R/O; engine/country/location_code/language/device/enabled |
+| `PATCH/DELETE /api/v1/projects/{project_id}/markets/{market_id}` | Owner: заменить настройки / удалить; проверяется родительский scope |
+| `GET/POST /api/v1/projects/{project_id}/domains` | R/O; hostname, scope owned/competitor; создание не подтверждает владение |
+| `PATCH/DELETE /api/v1/projects/{project_id}/domains/{domain_id}` | Owner: заменить hostname/scope и сбросить proof / удалить |
+| `POST /api/v1/projects/{project_id}/domains/{domain_id}/verify` | Owner, owned only; bounded DNS TXT proof; missing proof → verified_at=null |
+
+Workspace input: name (1–120, непустое), timezone IANA (default UTC),
+monthly_budget_usd Decimal >=0, максимум 18 digits/6 decimals (default 0).
+Project добавляет primary_url HTTP(S), default_locale (2–3 lower-case letters,
+optional uppercase country); страны/города/engine/device хранятся в markets.
+URL syntax validation не заменяет будущий SSRF fetcher: T01 не делает HTTP к сайтам.
+Market location_code — строка города/локации, не обещание поддержки провайдером.
+Неизвестные mutation fields запрещены, bool strict; UUID/datetime/Decimal декодируются
+по wire schema. Decimal responses — строки. Списки `{items,next_cursor}`,
+keyset по UUID, default 50/max 200; members cursor — user_id.
+
+PATCH workspace/project принимает полный input settings, не JSON Merge Patch.
+GET/create/update возвращают ETag `"<version>"`; PATCH/DELETE требуют If-Match:
+отсутствие — 428 PRECONDITION_REQUIRED, stale — 409 STALE_VERSION, проверка под row lock.
+DELETE workspace отключает доступ, project — soft-delete; восстановление/retention вне T01.
+Workspace owner неизменяем: нельзя отключить/понизить/добавить второго owner.
+Email invitations/передача владения отсутствуют; добавляются зарегистрированные UUID.
+Non-owner members получают доступ после отдельного project assignment.
+
+DNS TXT name `_seo-optimus.<hostname>`, value
+`seo-optimus-verification=<verification_token>` из domain creation response.
+Resolver: 3 s, максимум 20 RR/512 chars per RR; cooldown 60 s, затем 429.
+Несовпадение отзывает старый verified_at; hostname/scope edit меняет challenge.
+Нет HTTP/file fallback; DNS proof не дает CMS capability/approval.
+UQ/FK conflicts — sanitized 409 CONSTRAINT_CONFLICT. Внешних writes/jobs нет;
+quote/reservation/Idempotency-Key для T01 не требуются.
+
+### Каталог остальных endpoints (план)
 
 R=viewer and above, E=editor/owner (approver can read and approve; editing only if separately granted), A=approver/owner, O=owner. Actual check is permission set, not role ordering. Async endpoints use Jobs.
 

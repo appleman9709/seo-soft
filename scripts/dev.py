@@ -45,6 +45,7 @@ def prepare_infra(settings: LocalServices) -> None:
     checked([*command, "config", "--quiet"])
     checked([*command, "up", "-d", "--wait", "--wait-timeout", "90"])
     checked([sys.executable, "-m", "scripts.init_local_probe"])
+    checked([sys.executable, "-m", "scripts.init_local_identity"])
 
 
 def terminate(process: subprocess.Popen[bytes]) -> None:
