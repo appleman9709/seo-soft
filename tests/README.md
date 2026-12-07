@@ -19,6 +19,8 @@ LOCAL_APPS_STOPPED. Финальные counts, ошибки/повторные �
 [Plan](../Plan.md#413-t01--auth-и-tenant-boundaries).
 Эти проверки не подтверждают production OIDC/MFA, полный SSRF/CMS/axe/SLO gate.
 
+## История bootstrap T00
+
 Каталоги зарезервированы по [архитектуре](../ARCHITECTURE.md):
 
 - [unit/](./unit/), [integration/](./integration/), [contract/](./contract/).

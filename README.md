@@ -36,7 +36,7 @@ API и worker импортируют общий backend; общий backend не
 Web подключает contracts через `workspace:*`. Общие значения служат проверке связности
 пакетов. В [schemas.py](./packages/backend/src/seo_optimus_backend/schemas.py) добавлена
 базовая Pydantic-модель `StrictModel`: неизвестные поля и неявное преобразование типов
-отклоняются. Ресурсные схемы и HTTP endpoints относятся к следующим задачам.
+отклоняются. T01 wire-схемы, серверная валидация и HTTP endpoints описаны в [API](./API.md).
 
 ## Манифесты и зависимости
 

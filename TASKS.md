@@ -1,6 +1,6 @@
 # Backlog разработки SEO Optimus AI
 
-Версия 1.1 | Обновление 07.12.2026: T00 DONE, T01 IN_PROGRESS (локальная приемка пройдена; remote CI pending), T02–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
+Версия 1.1 | Обновление 07.12.2026: T00 DONE, T01 DONE (локальная приемка и remote CI пройдены), T02–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
 
 ## R0 — Foundation
 | ID | Задача / размер | Depends | Deliverable и acceptance |
@@ -39,12 +39,13 @@
 
 ### Статус T01 — 07.12.2026
 
-- **Status:** IN_PROGRESS — реализация и локальная приемка завершены; требуется green remote CI. **Owner:** Codex. **Started:** 07.12.2026. **Completed:** —.
+- **Status:** DONE — локальная приемка и оба jobs remote CI успешны. **Owner:** Codex. **Started / Completed:** 07.12.2026.
 - **Acceptance:** FR-01 local slice: pinned-key OIDC validator/explicit dev mock, users/workspaces/memberships/projects/project_members, role permission sets, scoped repository/worker recheck, eight-table FORCE RLS/composite FK, CRUD/settings/markets/domains/DNS proof, project selector RU/EN, generated API/client и append-only audit. Без production/live providers/CMS.
 - **Evidence:** `make check` PASS (95 Python unit, 49 Node, 4 security, 1 load; Ruff/mypy 46/ESLint/strict TS/build/drift); `RUN_LOCAL_INFRA_RECREATE=1 make test-integration` **25 passed, 0 skipped, 40.81 s**; `make test-e2e` **6 passed, 6.9 s + LOCAL_APPS_STOPPED** на 1440/768/375, включая 51 workspace/project cursor regression. Fresh/0001→0002 migration, rollback, missing scope/pool reuse, revocation/API/worker/DB boundaries и operator composite FK SQLSTATE 23503 пройдены. Повторный role setup проверяет flags/inheritance и actual runtime login.
 - **Files changed:** identity backend/API, migration 0002 + immutable SQL, Alembic metadata, role setup/dev/config/local adapters, backend manifest/uv.lock, .env.example/Makefile; login/workspace UI/actions/copy/client/config/CSS, generated contracts, unit/integration/e2e/config suites; README/tests docs, API/DATABASE/SECURITY/ARCHITECTURE/DESIGN, Plan/TASKS. Ссылки и полный журнал ошибок — [Plan 4.13](./Plan.md#413-t01--auth-и-tenant-boundaries).
-- **Limitations:** production provider/MFA/TLS sessions/key rotation и migration principal до staging; local cookie Secure=false ограничен HTTP loopback. Scoped backup group не restore drill. Full UI/axe/SSRF/storage/jobs/CMS — отдельные задачи. T01 не DONE до фактического CI на отдельной ветке/draft PR; merge не входит в запрос.
-- **Next dependency:** после green CI — T02; T02 не начат.
+- **CI evidence:** [PR #24](https://github.com/appleman9709/seo-soft/pull/24), code SHA [e2eb0722208b5927742d435671aee62a7e596c15](https://github.com/appleman9709/seo-soft/commit/e2eb0722208b5927742d435671aee62a7e596c15), [run 47765158818](https://github.com/appleman9709/seo-soft/actions/runs/47765158818) completed/success. Ubuntu checks: 95 unit/49 Node/4 security/1 load + strict checks/build/drift. Local-stack: MIGRATION_OK, 24 integration passed/1 explicit recreate skip (локально закрыт 25/0), 6 Chromium e2e (13.1 s), LOCAL_APPS_STOPPED и cleanup SUCCESS.
+- **Limitations:** production provider/MFA/TLS sessions/key rotation и migration principal до staging; local cookie Secure=false ограничен HTTP loopback. Scoped backup group не restore drill. Full UI/axe/SSRF/storage/jobs/CMS — отдельные задачи. Ветка codex/t01-auth-tenant-boundaries, PR draft поверх T00; merge не выполнялся. После code acceptance меняется только итоговая документация.
+- **Next dependency:** T02; не начат.
 
 ## R1 — MVP analytics
 | ID | Задача / размер | Depends | Deliverable и acceptance |

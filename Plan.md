@@ -1,8 +1,11 @@
 # План реализации SEO Optimus AI
 
-Обновлено: 07.12.2026. T00 DONE. Текущий шаг T01 — IN_PROGRESS: реализация и локальная приемка завершены, требуется remote CI; см. 4.13. T02 не начат.
+Обновлено: 07.12.2026. T00 и T01 DONE. Локальная приемка и remote CI T01 пройдены; см. 4.13. Следующий ID — T02 (не начат).
 
 ## 1. Основание и текущее состояние
+
+Снимок T00 ниже относится к 02.12.2026 и сохранен для истории. Актуальная
+реализация identity/roles/RLS и приемка T01 — в 4.13.
 
 План составлен после чтения [AGENTS.md](./AGENTS.md), [PRD.md](./PRD.md), [ARCHITECTURE.md](./ARCHITECTURE.md), [DATABASE.md](./DATABASE.md), [API.md](./API.md), [SECURITY.md](./SECURITY.md), [PROMPTS.md](./PROMPTS.md), [DESIGN.md](./DESIGN.md), [ROADMAP.md](./ROADMAP.md) и [TASKS.md](./TASKS.md).
 
@@ -859,8 +862,8 @@ gates остаются в своих задачах и не засчитываю
 
 ### 4.13. T01 — auth и tenant boundaries
 
-Дата: 07.12.2026. Исполнитель: Codex. **Статус: IN_PROGRESS** — локальная приемка
-пройдена, отдельный remote CI-gate еще не закрыт. T02 не начат.
+Дата: 07.12.2026. Исполнитель: Codex. **Статус: DONE** — локальная приемка и оба
+jobs remote CI успешны. T02 не начат.
 
 **Реализация:** уточнены [API](./API.md), [DATABASE](./DATABASE.md) и [SECURITY](./SECURITY.md).
 Typed SQLAlchemy identity models, migration 0002 и composite FK; восемь таблиц с
@@ -883,7 +886,7 @@ BFF cookie HttpOnly/SameSite=Strict, Origin check; без localStorage.
 | Focused tenant suite | 4 scenarios; assignment removal/revocation, permission sets, missing scope/pool reuse, scoped CRUD, proof reset/mismatch; composite FK SQLSTATE 23503 отдельно под operator |
 | `make test-e2e` | **6 passed, 6.9 s**: bootstrap + identity на 1440/768/375, cookie/create/switch/reload/RU-EN/foreign project, отдельный regression с 51 workspace + 51 project за первой cursor page, **LOCAL_APPS_STOPPED** |
 | Repeated setup + migration | LOCAL_IDENTITY_READY, existing credentials preserved, MIGRATION_OK; runtime login не владеет таблицами/DDL, группы без опасных flags/inherited roles |
-| Remote CI | Pending отдельной ветки/draft PR; DONE до green CI не заявляется |
+| Remote CI | [Run 47765158818](https://github.com/appleman9709/seo-soft/actions/runs/47765158818), completed/success; checks + local-stack SUCCESS на code SHA e2eb0722208b5927742d435671aee62a7e596c15 |
 
 **Ошибки и исправления:**
 
@@ -917,8 +920,17 @@ Full UI shell/axe/SSRF/storage/jobs/CMS — T02/T04/T05+. Новые deps обо
 PyJWT[crypto] 2.15.1 вместо собственной JWT-криптографии; dnspython 2.9.2 для bounded TXT,
 SQLAlchemy 2.1.9 теперь runtime. Official library docs проверены 07.12.2026 (ARCHITECTURE).
 Live SEO/LLM/GSC/CMS, paid calls, production и live DNS/site verification не выполнялись;
-tests используют synthetic resolver. Поставка — отдельная ветка/draft PR поверх T00,
-без merge. Следующий ID после green gate — T02.
+tests используют synthetic resolver. Поставка — [draft PR #24](https://github.com/appleman9709/seo-soft/pull/24),
+ветка codex/t01-auth-tenant-boundaries поверх T00, без merge. **Следующий ID — T02.**
+
+**Remote acceptance:** [code commit e2eb072](https://github.com/appleman9709/seo-soft/commit/e2eb0722208b5927742d435671aee62a7e596c15).
+CI checks: 95 unit (7.70 s), 49 Node, 4 security (0.79 s), 1 load (0.38 s),
+lint/format/mypy 46/strict TS/build/drift passed. Local-stack: MIGRATION_OK,
+**24 integration passed / 1 explicit recreate skip, 45.87 s**; skip закрыт локальным
+RUN_LOCAL_INFRA_RECREATE=1 (25/0). Chromium **6 passed, 13.1 s**, LOCAL_APPS_STOPPED,
+service cleanup SUCCESS. Локальные fixtures первого failed browser run (3 пространства)
+также отключены scoped repository cleanup; текущие browser fixtures закрывает afterEach.
+После code acceptance меняется только итоговая документация; обязательные gates не ослаблены.
 
 ## 5. Этапы реализации и условия перехода
 
@@ -974,7 +986,7 @@ tests используют synthetic resolver. Поставка — отдель
 
 До соответствующих задач требуется конкретизация контрактов, пока описанных укрупненно:
 
-- T01: схемы CRUD/membership/domain verification/permission matrix закреплены в API/DATABASE/SECURITY (4.13); приемка требует отдельного CI-gate.
+- T01: схемы CRUD/membership/domain verification/permission matrix закреплены в API/DATABASE/SECURITY (4.13); локальная и remote CI приемка пройдены.
 - T02/T03: domain enums для типов и состояний сущностей; хранение quotes и их связь с reservation; граница постановки job и резервирования в одной транзакции.
 - T08/T09: контракты сравнения аудитов, issue detail/retest, расширенная модель coverage и lineage продолжения.
 - T18: безопасный upload/finalize, approval версий источников и удаление данных из vectors/objects/caches.
@@ -1022,6 +1034,6 @@ tests используют synthetic resolver. Поставка — отдель
 
 После каждого Txx обновлять шаблон статуса в [TASKS.md](./TASKS.md): status, owner, даты, acceptance evidence, измененные файлы, ограничения и следующая зависимость. При незакрытой обязательной приемке задача остается IN_PROGRESS или BLOCKED с объяснением; готовность отдельных частей не равна DONE.
 
-**T00 — DONE. T01 — IN_PROGRESS, 07.12.2026:** локальная приемка пройдена,
-реализация/проверки/ошибки в 4.13; требуется отдельный green remote CI.
-T02 не начинать до DONE T01. Production/live providers/CMS не подключались.
+**T00 и T01 — DONE, 07.12.2026.** Локальная приемка и remote CI T01 пройдены;
+реализация, проверки, ошибки и ограничения — 4.13. Следующий ID — **T02**, не начат.
+Production/live providers/CMS не подключались; PR #24 остается draft, merge не выполнялся.
