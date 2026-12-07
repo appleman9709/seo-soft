@@ -1,5 +1,15 @@
 # Проверки
 
+T03: [unit gateway](./unit/test_usage.py) проверяет closed capabilities, receipt
+validation, synthetic flag и private scoped secret store. [Accounting integration](./integration/test_usage_accounting.py)
+использует disposable PostgreSQL и явно synthetic fixture: project/workspace cap
+races, quote/idempotency/expiry/rate/month, RLS/roles/revocation, cancel/kill, inflight/
+interval bounds, retry/refresh, неизвестную стоимость, commit gaps и no blind submit.
+[Migration suite](./integration/test_local_migrations.py) отдельно проверяет upgrade
+0003→0004 с сохранённым job. [Runtime suite](./integration/test_local_runtime.py)
+включает настоящий Celery/Redis round-trip fixture с потерянным ответом и receipt
+reconciliation. Никаких paid/live API. Полные команды/evidence — [Plan 4.15](../Plan.md#415-t03--provider-gateway-и-контроль-расходов).
+
 T01: [unit identity](./unit/test_identity.py) проверяет synthetic RSA JWT validation,
 key/algorithm/claim confusion, auth disabled/missing, permission sets, input validation
 и exact DNS proof. [Tenant isolation integration](./integration/test_tenant_isolation.py)

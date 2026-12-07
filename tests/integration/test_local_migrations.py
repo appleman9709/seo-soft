@@ -12,7 +12,7 @@ from alembic.migration import MigrationContext
 from alembic.util.exc import CommandError
 from psycopg import sql
 from scripts.migrate_local import migration_config, migration_connection
-from sqlalchemy import inspect
+from sqlalchemy import inspect, text
 
 from seo_optimus_backend.local import PROBE_ROLE, LocalServices
 
@@ -121,7 +121,8 @@ def test_transaction_failure_rolls_back_and_retry_recovers(database: str) -> Non
         config.attributes["connection"] = connection
         command.upgrade(config, "head")
         assert (
-            MigrationContext.configure(connection).get_current_revision() == "0003_jobs"
+            MigrationContext.configure(connection).get_current_revision()
+            == "0004_usage"
         )
 
 
@@ -141,8 +142,45 @@ def test_unknown_revision_fails_closed(database: str) -> None:
             command.upgrade(config, "head")
     with migration_connection(settings, database) as connection:
         assert (
-            MigrationContext.configure(connection).get_current_revision() == "0003_jobs"
+            MigrationContext.configure(connection).get_current_revision()
+            == "0004_usage"
         )
+
+
+def test_usage_upgrade_preserves_previous_job(database: str) -> None:
+    with migration_connection(LocalServices(ROOT), database) as connection:
+        config = migration_config(ROOT)
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0003_jobs")
+        reference = uuid4()
+        statements = [
+            "INSERT INTO users(id,issuer,oidc_sub) VALUES(:id,'synthetic','previous')",
+            "INSERT INTO workspaces(id,owner_id,name,timezone,monthly_budget_usd) "
+            "VALUES(:id,:id,'synthetic','UTC',3)",
+            "INSERT INTO projects(id,workspace_id,name,primary_url,timezone,"
+            "default_locale) VALUES(:id,:id,'synthetic','https://example.com/',"
+            "'UTC','ru-KZ')",
+            "INSERT INTO jobs(id,workspace_id,project_id,type,status,payload,"
+            "requested_by,request_id,idempotency_key,request_hash,available_at) "
+            "VALUES(:id,:id,:id,'system.checkpoint','queued','{}',:id,:id,:id,"
+            "'synthetic',now())",
+        ]
+        for statement in statements:
+            connection.execute(text(statement), {"id": reference})
+        command.upgrade(config, "head")
+        assert connection.execute(
+            text("SELECT status,payload,request_hash FROM jobs WHERE id=:id"),
+            {"id": reference},
+        ).one() == ("queued", {}, "synthetic")
+        budget, stopped = connection.execute(
+            text(
+                "SELECT monthly_budget_usd,operations_stopped "
+                "FROM workspaces WHERE id=:id"
+            ),
+            {"id": reference},
+        ).one()
+        assert budget == 3 and stopped is False
+        command.check(config)
 
 
 def test_probe_role_cannot_install_bootstrap_extensions(database: str) -> None:

@@ -4,7 +4,7 @@ import json
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Query, Response
+from fastapi import APIRouter, Header, Query, Request, Response
 from sqlalchemy import select
 
 from seo_optimus_api.identity import Cursor, Limit, Match, Repo
@@ -15,8 +15,11 @@ from seo_optimus_backend.jobs.schemas import (
     CheckpointInput,
     EventOut,
     EventPage,
+    JobInput,
     JobOut,
     JobStatus,
+    JobType,
+    ProviderJobInput,
     ScheduleInput,
     ScheduleOut,
 )
@@ -38,20 +41,31 @@ router = APIRouter(
 Key = Annotated[UUID, Header(alias="Idempotency-Key")]
 
 
-def accepted(response: Response, job: Job) -> JobOut:
+def accepted(response: Response, job: Job, repo: Repo) -> JobOut:
     response.headers["Location"] = f"/api/v1/projects/{job.project_id}/jobs/{job.id}"
-    return snapshot(job)
+    return snapshot(job, repo)
 
 
 @router.post("/jobs", response_model=JobOut, status_code=202, operation_id="createJob")
 def create_job(
     project_id: UUID,
-    data: CheckpointInput,
+    data: JobInput,
     repo: Repo,
     response: Response,
     idempotency_key: Key,
+    request: Request,
 ) -> JobOut:
-    return accepted(response, submit(repo, project_id, data, idempotency_key))
+    return accepted(
+        response,
+        submit(
+            repo,
+            project_id,
+            data,
+            idempotency_key,
+            registry=request.app.state.provider_registry,
+        ),
+        repo,
+    )
 
 
 @router.get("/jobs", response_model=Page[JobOut], operation_id="listJobs")
@@ -72,14 +86,14 @@ def jobs(
         query = query.where(Job.status == status)
     rows = list(repo.session.scalars(query.order_by(Job.id).limit(limit + 1)))
     return Page(
-        items=[snapshot(row) for row in rows[:limit]],
+        items=[snapshot(row, repo) for row in rows[:limit]],
         next_cursor=rows[limit - 1].id if len(rows) > limit else None,
     )
 
 
 @router.get("/jobs/{job_id}", response_model=JobOut, operation_id="getJob")
 def job(project_id: UUID, job_id: UUID, repo: Repo) -> JobOut:
-    return snapshot(get_job(repo, project_id, job_id))
+    return snapshot(get_job(repo, project_id, job_id), repo)
 
 
 @router.post("/jobs/{job_id}/cancel", response_model=JobOut, operation_id="cancelJob")
@@ -87,7 +101,7 @@ def cancel_job(project_id: UUID, job_id: UUID, repo: Repo) -> JobOut:
     row = get_job(repo, project_id, job_id, edit=True)
     cancel(repo, row)
     repo.session.flush()
-    return snapshot(row)
+    return snapshot(row, repo)
 
 
 @router.post(
@@ -97,18 +111,39 @@ def cancel_job(project_id: UUID, job_id: UUID, repo: Repo) -> JobOut:
     operation_id="retryJob",
 )
 def retry_job(
-    project_id: UUID, job_id: UUID, repo: Repo, response: Response, idempotency_key: Key
+    project_id: UUID,
+    job_id: UUID,
+    repo: Repo,
+    response: Response,
+    idempotency_key: Key,
+    request: Request,
+    data: ProviderJobInput | None = None,
 ) -> JobOut:
     original = get_job(repo, project_id, job_id)
+    payload: JobInput = (
+        CheckpointInput.model_validate(original.payload)
+        if original.type == JobType.CHECKPOINT
+        else ProviderJobInput.model_validate(original.payload)
+    )
+    if isinstance(payload, ProviderJobInput):
+        if data is None:
+            raise AccessError("NEW_QUOTE_REQUIRED", 409)
+        if payload.request != data.request:
+            raise AccessError("RETRY_PAYLOAD_MISMATCH", 409)
+        payload = data
+    elif data is not None:
+        raise AccessError("RETRY_PAYLOAD_MISMATCH", 409)
     return accepted(
         response,
         submit(
             repo,
             project_id,
-            CheckpointInput.model_validate(original.payload),
+            payload,
             idempotency_key,
             retry_of=job_id,
+            registry=request.app.state.provider_registry,
         ),
+        repo,
     )
 
 

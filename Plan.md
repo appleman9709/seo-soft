@@ -1,6 +1,6 @@
 # План реализации SEO Optimus AI
 
-Обновлено: 07.12.2026. T00/T01/T02 DONE. Локальная приемка и remote CI T02 с schedule regression пройдены; см. 4.14. Следующий ID — T03 (не начат).
+Обновлено: 07.12.2026. T00/T01/T02/T03 DONE. T03: synthetic provider gateway и accounting, полная local acceptance и remote CI PASS; см. 4.15. Следующий ID — T04 (не начат).
 
 ## 1. Основание и текущее состояние
 
@@ -17,7 +17,7 @@
 - Ошибки `python3`, `make`, `git` и `xcode-select` внутри песочницы не подтвердили отсутствие Developer Tools на компьютере. Вне песочницы эти инструменты работают; переустановка Developer Tools не потребовалась.
 - История Git не проверялась: локальный каталог Git отсутствует, инициализация в шагах 1–3 не проводилась.
 
-Завершены шаги 1–9 раздела 4.1. История T00 — 4.3–4.12; T01 — 4.13; текущая реализация и приемка T02 — 4.14. Статусы и evidence — в [TASKS.md](./TASKS.md).
+Завершены шаги 1–9 раздела 4.1. История T00 — 4.3–4.12; T01 — 4.13; T02 — 4.14; текущая реализация и приёмка T03 — 4.15. Статусы и evidence — в [TASKS.md](./TASKS.md).
 
 ## 2. Цель и границы поставки
 
@@ -1010,6 +1010,66 @@ UI jobs drawer/reconnect UX — T04; cron/calendar DST и production supervisor 
 Состояния и контрольные точки сохраняются в SQL; production HA/restore не заявляются.
 Следующий ID — **T03**; зависимые задачи не начинались.
 
+### 4.15. T03 — provider gateway и контроль расходов
+
+Начало / завершение: 07.12.2026. Исполнитель: Codex. Статус: **DONE**.
+Зависимость T02 и обязательная local/remote приёмка T03 закрыты; T04 не начат.
+
+Реализация: закрытый capability registry; конфигурационный synthetic rate card;
+scoped secret-store abstraction; quote с expiry/hash/rate version; атомарные
+workspace/project caps, reservation и ledger в одной транзакции с job/outbox;
+owner kill switches с If-Match; уведомления 80/100%; bounded usage/ledger/notices;
+durable provider intent, fencing, retry только после подтверждённого отказа,
+read-only reconciliation. Unknown стоимость остаётся null и удерживает резерв
+включая следующий UTC месяц, отмену и отзыв прав. Live providers/CMS выключены.
+
+Локальная и обязательная remote приёмка завершены; блокеров T03 нет.
+
+| Проверка 07.12.2026 | Результат |
+|---|---|
+| `make check` | PASS: lint/format, mypy (65 files), strict TS, 123 Python unit, 50 Node, 4 security, 1 load, OpenAPI drift и production build |
+| `RUN_LOCAL_INFRA_RECREATE=1 make test-integration` | 46 passed / 0 skipped, 56.26 s; fresh migration, explicit 0003→0004 с сохранением job, recreate/readback и реальные API/web/worker |
+| T03 integration внутри общего прогона | 14 scenarios: project/workspace cap races, quote/idempotency/expiry/rate/month, forced RLS/roles/revocation, kill/cancel, retry/refresh/inflight/rate interval, unknown hold и receipt/commit gaps, overcharge |
+| `make test-e2e` | 6 Chromium passed, 7.1 s; 1440/768/375, project switch/deep links, cleanup LOCAL_APPS_STOPPED |
+| `git diff --check`, credential scan 42 source files | PASS; actual local credentials в исходниках отсутствуют; .env/.data/build/cache не публикуются |
+| Editor diagnostics изменённого web config | No errors |
+| Backend wheel, `T03_WHEEL_RESOURCE_OK` | PASS: packaged synthetic rate card точно совпадает с исходником; binary остаётся ignored cache |
+| GitHub CI checks / local-stack | Оба SUCCESS, [run 47830981234](https://github.com/appleman9709/seo-soft/actions/runs/47830981234); code SHA [efc8f0ce051b872cdfa1e4f250b326841950e4f3](https://github.com/appleman9709/seo-soft/commit/efc8f0ce051b872cdfa1e4f250b326841950e4f3) |
+
+Remote Ubuntu evidence: checks — 123 unit, 50 Node, 4 security, 1 load,
+lint/types/build/drift PASS; local-stack — 45 integration + 1 explicit recreate
+skip (он PASS локально в 46/0), 70.45 s; 6 Chromium e2e, 13.4 s,
+LOCAL_APPS_STOPPED и runner cleanup SUCCESS. [Draft PR #26](https://github.com/appleman9709/seo-soft/pull/26)
+поверх T02; ветка `codex/t03-provider-gateway-cost`. Merge/deploy не выполнялись.
+После code acceptance закрывающий commit меняет только Plan/TASKS; финальный CI
+этой ветки проверяется отдельно, ссылки доступны в PR.
+
+Основные файлы: [gateway/accounting/runtime](./packages/backend/src/seo_optimus_backend/usage/),
+[API](./apps/api/src/seo_optimus_api/usage.py), [jobs integration](./packages/backend/src/seo_optimus_backend/jobs/),
+[migration 0004](./infra/migrations/versions/0004_usage.py), generated
+[OpenAPI](./packages/contracts/schemas/openapi.json)/[TS client](./packages/contracts/src/schema.ts),
+[unit](./tests/unit/test_usage.py), [accounting integration](./tests/integration/test_usage_accounting.py),
+[real runtime](./tests/integration/test_local_runtime.py), [migration tests](./tests/integration/test_local_migrations.py),
+identity settings/locks/config, API/DATABASE/SECURITY/ARCHITECTURE/README/tests docs.
+Новых dependencies нет; существующие local volumes/credentials сохранены.
+
+| Ошибка / замечание | Решение / состояние |
+|---|---|
+| Sandbox git → xcode-select | Вне sandbox Git работает; повторного install не требовалось |
+| Duplicate test module name, отсутствующие imports, mypy annotations | Integration module переименован; imports/types исправлены; итоговые Ruff/mypy PASS |
+| Expected Alembic head ещё 0003, длинная SQL-строка | Тесты закрепляют новый head 0004; SQL перенесён; migration/rollback/previous upgrade PASS |
+| Возможный порядок outbox→workspace против workspace→outbox | Self-review: dispatch переведён на workspace→job→outbox, общий integration прогон PASS |
+| Ожидание инструмента `make check` не вернуло результат | Ожидание остановлено; проверены только имена процессов, активного make не было; повторный make check PASS |
+| NO_COLOR/FORCE_COLOR warning в Playwright | Не ошибка продукта; 6 tests и cleanup PASS |
+
+Ограничения: fixture/provider prices явно synthetic, default flag false; production
+vault, реальный credential/OAuth lifecycle и live adapters не реализуются в T03.
+Notices — persistent scoped API records без внешней доставки; UI shell — T04.
+Schedules остаются checkpoint-only; paid schedule policy — T23+. При неизвестном
+исходе до фактического submit (crash после intent) резерв консервативно удерживается
+до достоверной сверки: отсутствие provider record не разрешает повторную отправку.
+Production/CMS/live API не подключались. Следующий ID — T04 (TODO).
+
 ## 5. Этапы реализации и условия перехода
 
 Оценки взяты из [ROADMAP.md](./ROADMAP.md): для одного опытного разработчика с Codex, без календарных обязательств. Последовательный диапазон — 17–31 неделя; уточнять после T00 и первых измерений. Возможность независимых ветвей ниже описывает зависимости, а не поручение запускать несколько агентов.
@@ -1065,7 +1125,7 @@ UI jobs drawer/reconnect UX — T04; cron/calendar DST и production supervisor 
 До соответствующих задач требуется конкретизация контрактов, пока описанных укрупненно:
 
 - T01: схемы CRUD/membership/domain verification/permission matrix закреплены в API/DATABASE/SECURITY (4.13); локальная и remote CI приемка пройдены.
-- T02/T03: domain enums для типов и состояний сущностей; хранение quotes и их связь с reservation; граница постановки job и резервирования в одной транзакции.
+- T02/T03: domain enums, quote/reservation связь и единая транзакция job/reservation закреплены в API/DATABASE и миграциях 0003/0004; приёмка закрыта (4.14–4.15).
 - T08/T09: контракты сравнения аудитов, issue detail/retest, расширенная модель coverage и lineage продолжения.
 - T18: безопасный upload/finalize, approval версий источников и удаление данных из vectors/objects/caches.
 - T29–T33: типизированные patches, capability matrix адаптеров и представление ограниченной auto policy без обхода approval.
@@ -1112,7 +1172,7 @@ UI jobs drawer/reconnect UX — T04; cron/calendar DST и production supervisor 
 
 После каждого Txx обновлять шаблон статуса в [TASKS.md](./TASKS.md): status, owner, даты, acceptance evidence, измененные файлы, ограничения и следующая зависимость. При незакрытой обязательной приемке задача остается IN_PROGRESS или BLOCKED с объяснением; готовность отдельных частей не равна DONE.
 
-**T00/T01/T02 — DONE, 07.12.2026.** Локальная/remote приемка с финальной schedule
-regression пройдена. Реализация, проверки, ошибки и ограничения — 4.14.
-Следующий ID — **T03**, не начат. Production/live providers/CMS
-не подключались; PR #25 остается draft, merge не выполнялся.
+**T00/T01/T02/T03 — DONE, 07.12.2026.** Реализация, проверки, исправленные
+ошибки и ограничения T03 — 4.15. Следующий ID — **T04**, не начат.
+Production/live providers/CMS не подключались; PR #26 остаётся draft,
+merge/deploy не выполнялись.

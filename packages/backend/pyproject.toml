@@ -20,3 +20,6 @@ classifiers = ["Private :: Do Not Upload"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+seo_optimus_backend = ["usage/*.json"]

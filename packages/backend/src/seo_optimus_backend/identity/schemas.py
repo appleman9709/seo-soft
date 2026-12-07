@@ -110,6 +110,7 @@ class ProjectInput(WorkspaceInput):
 
 
 class WorkspaceOut(WorkspaceInput):
+    operations_stopped: bool
     id: UUID
     owner_id: UUID
     status: Literal["active", "disabled"]
@@ -119,6 +120,7 @@ class WorkspaceOut(WorkspaceInput):
 
 
 class ProjectOut(ProjectInput):
+    operations_stopped: bool
     id: UUID
     workspace_id: UUID
     status: Literal["active", "disabled"]

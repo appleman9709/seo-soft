@@ -3,6 +3,7 @@
 import hashlib
 import json
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select, text
@@ -14,10 +15,17 @@ from seo_optimus_backend.jobs.schemas import (
     TERMINAL,
     CheckpointInput,
     EventType,
+    JobInput,
     JobOut,
     JobStatus,
+    JobType,
     Progress,
+    ProviderJobInput,
+    job_input,
 )
+
+if TYPE_CHECKING:
+    from seo_optimus_backend.usage.gateway import Registry
 
 LEASE_SECONDS = 30
 MAX_RECOVERIES = 3
@@ -73,6 +81,10 @@ def get_job(
 ) -> Job:
     bounded(repo)
     project = repo.project(project_id, Permission.EDIT if edit else Permission.READ)
+    if edit:
+        from seo_optimus_backend.usage.service import budget_lock
+
+        budget_lock(repo, project.workspace_id)
     query = select(Job).where(
         Job.workspace_id == project.workspace_id,
         Job.project_id == project_id,
@@ -89,13 +101,17 @@ def get_job(
 def submit(
     repo: Repository,
     project_id: UUID,
-    data: CheckpointInput,
+    data: JobInput,
     key: UUID,
     *,
     retry_of: UUID | None = None,
+    registry: "Registry | None" = None,
 ) -> Job:
     bounded(repo)
     project = repo.project(project_id, Permission.EDIT)
+    from seo_optimus_backend.usage.service import budget_lock, reserve
+
+    budget_lock(repo, project.workspace_id)
     # Serialize quota/idempotency without granting editors project UPDATE.
     repo.session.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:id,0))"),
@@ -146,12 +162,16 @@ def submit(
     )
     repo.session.add(job)
     repo.session.flush()
+    if isinstance(data, ProviderJobInput):
+        if registry is None:
+            raise AccessError("PROVIDER_DISABLED", 409)
+        reserve(repo, job, data.quote_id, data.request, registry)
     repo.session.add(
         JobStep(
             workspace_id=project.workspace_id,
             project_id=project_id,
             job_id=job.id,
-            step_key="checkpoint",
+            step_key="provider" if isinstance(data, ProviderJobInput) else "checkpoint",
             status=JobStatus.QUEUED,
             input_hash=digest,
         )
@@ -162,17 +182,23 @@ def submit(
     return job
 
 
-def snapshot(job: Job) -> JobOut:
-    data = CheckpointInput.model_validate(job.payload)
+def snapshot(job: Job, repo: Repository | None = None) -> JobOut:
+    data = job_input.validate_python(job.payload)
+    from seo_optimus_backend.usage.service import cost
+
     end = job.finished_at or datetime.now(UTC)
     elapsed = max(0.0, (end - (job.started_at or job.created_at)).total_seconds())
     return JobOut(
+        cost=cost(repo, job) if repo and isinstance(data, ProviderJobInput) else None,
         id=job.id,
         project_id=job.project_id,
         type=data.type,
         status=JobStatus(job.status),
         progress=Progress(
-            processed=job.processed, discovered=data.units, elapsed_seconds=elapsed
+            stage="provider" if isinstance(data, ProviderJobInput) else "checkpoint",
+            processed=job.processed,
+            discovered=data.units,
+            elapsed_seconds=elapsed,
         ),
         cancel_requested=job.cancel_requested,
         error_code=job.error_code,
@@ -193,6 +219,10 @@ def step(repo: Repository, job: Job) -> JobStep:
 def finish(
     repo: Repository, job: Job, state: JobStatus, code: str | None = None
 ) -> None:
+    if job.type == JobType.PROVIDER:
+        from seo_optimus_backend.usage.service import finalize
+
+        finalize(repo, job)
     job.status, job.error_code, job.finished_at = state, code, clock(repo)
     current = step(repo, job)
     current.status, current.error_code = state, code
@@ -206,7 +236,7 @@ def cancel(repo: Repository, job: Job) -> None:
         return
     job.cancel_requested = True
     event(repo, job, EventType.CANCEL_REQUESTED)
-    if job.status != JobStatus.RUNNING:
+    if job.status != JobStatus.RUNNING and not job.provider_outcome_unknown:
         finish(repo, job, JobStatus.CANCELED)
 
 
@@ -286,6 +316,12 @@ def recover(repo: Repository, job: Job) -> None:
         and current.lease_until
         and current.lease_until <= now
     ):
+        if job.type == JobType.PROVIDER and job.provider_outcome_unknown:
+            job.status = current.status = JobStatus.RETRY_WAIT
+            current.lease_token, current.lease_until = None, None
+            job.available_at = now
+            event(repo, job, EventType.RETRY_WAIT)
+            return
         if job.provider_outcome_unknown:
             finish(repo, job, JobStatus.FAILED, "PROVIDER_OUTCOME_UNKNOWN")
         elif job.cancel_requested:

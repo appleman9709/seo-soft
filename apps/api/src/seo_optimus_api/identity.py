@@ -110,6 +110,11 @@ Repo = Annotated[Repository, Depends(repository, scope="function")]
 def version_lock(
     repo: Repository, resource: Project | Workspace, match: str | None
 ) -> None:
+    from seo_optimus_backend.usage.service import budget_lock
+
+    budget_lock(
+        repo, resource.workspace_id if isinstance(resource, Project) else resource.id
+    )
     if match is None:
         raise AccessError("PRECONDITION_REQUIRED", 428)
     repo.session.refresh(resource, with_for_update=True)
@@ -203,6 +208,9 @@ def update_workspace(
 ) -> WorkspaceOut:
     row = repo.workspace(workspace_id, Permission.ADMIN)
     version_lock(repo, row, if_match)
+    from seo_optimus_backend.usage.service import guard_budget
+
+    guard_budget(repo, row, data.monthly_budget_usd)
     for key, value in data.model_dump().items():
         setattr(row, key, value)
     repo.audit("workspace.updated", row.id)
@@ -319,6 +327,9 @@ def update_project(
 ) -> ProjectOut:
     row = repo.project(project_id, Permission.ADMIN)
     version_lock(repo, row, if_match)
+    from seo_optimus_backend.usage.service import guard_budget
+
+    guard_budget(repo, row, data.monthly_budget_usd)
     for key, value in data.model_dump().items():
         setattr(row, key, value)
     repo.audit("project.updated", row.id)

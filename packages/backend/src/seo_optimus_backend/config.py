@@ -33,6 +33,7 @@ class Settings(BaseModel):
 
     environment: Literal["local"] = Field("local", alias="SEO_ENVIRONMENT")
     dev_auth_enabled: bool = Field(False, alias="SEO_DEV_AUTH_ENABLED")
+    mock_provider_enabled: bool = Field(False, alias="SEO_MOCK_PROVIDER_ENABLED")
     api_port: int = Field(18000, ge=1024, le=65535, alias="SEO_API_PORT")
     web_port: int = Field(13000, ge=1024, le=65535, alias="SEO_WEB_PORT")
     postgres_port: int = Field(15432, ge=1024, le=65535, alias="SEO_POSTGRES_PORT")
@@ -61,7 +62,7 @@ class Settings(BaseModel):
             return int(value)
         raise ValueError("Invalid port")
 
-    @field_validator("dev_auth_enabled", mode="before")
+    @field_validator("dev_auth_enabled", "mock_provider_enabled", mode="before")
     @classmethod
     def dev_auth(cls, value: object) -> bool:
         if value is True or value == "true":

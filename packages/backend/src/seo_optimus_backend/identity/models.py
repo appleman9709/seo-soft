@@ -61,6 +61,7 @@ class Workspace(Timestamped, Base):
         Numeric(18, 6), server_default="0"
     )
     version: Mapped[int] = mapped_column(server_default="1")
+    operations_stopped: Mapped[bool] = mapped_column(server_default="false")
 
 
 class Membership(Timestamped, Base):
@@ -96,6 +97,7 @@ class Project(Timestamped, Base):
     )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     version: Mapped[int] = mapped_column(server_default="1")
+    operations_stopped: Mapped[bool] = mapped_column(server_default="false")
 
 
 class ProjectMember(Timestamped, Base):

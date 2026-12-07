@@ -5,13 +5,15 @@ from enum import StrEnum
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field, field_validator
+from pydantic import Field, TypeAdapter, field_validator
 
 from seo_optimus_backend.identity.schemas import Wire
+from seo_optimus_backend.usage.contracts import CostOut, ProviderRequest
 
 
 class JobType(StrEnum):
     CHECKPOINT = "system.checkpoint"
+    PROVIDER = "provider.fixture"
 
 
 class JobStatus(StrEnum):
@@ -40,7 +42,7 @@ class EventType(StrEnum):
 
 class CheckpointInput(Wire):
     schema_version: Literal[1] = 1
-    type: JobType = JobType.CHECKPOINT
+    type: Literal[JobType.CHECKPOINT] = JobType.CHECKPOINT
     synthetic: Literal[True] = True
     units: int = Field(default=100, ge=1, le=10000, strict=True)
     batch_size: int = Field(default=100, ge=1, le=100, strict=True)
@@ -54,8 +56,30 @@ class CheckpointInput(Wire):
         return value
 
 
+class ProviderJobInput(Wire):
+    schema_version: Literal[1] = 1
+    type: Literal[JobType.PROVIDER]
+    synthetic: Literal[True] = True
+    quote_id: UUID
+    request: ProviderRequest
+    deadline_at: datetime | None = None
+
+    @field_validator("deadline_at")
+    @classmethod
+    def aware(cls, value: datetime | None) -> datetime | None:
+        return CheckpointInput.aware(value)
+
+    @property
+    def units(self) -> int:
+        return self.request.units
+
+
+JobInput = CheckpointInput | ProviderJobInput
+job_input = TypeAdapter(JobInput)
+
+
 class Progress(Wire):
-    stage: Literal["checkpoint"] = "checkpoint"
+    stage: Literal["checkpoint", "provider"] = "checkpoint"
     processed: int
     discovered: int
     elapsed_seconds: float
@@ -63,6 +87,7 @@ class Progress(Wire):
 
 
 class JobOut(Wire):
+    cost: CostOut | None = None
     schema_version: Literal[1] = 1
     id: UUID
     project_id: UUID

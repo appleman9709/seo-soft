@@ -198,6 +198,9 @@ class Repository:
 
     def save_member(self, workspace_id: UUID, data: MemberInput) -> Membership:
         workspace = self.workspace(workspace_id, Permission.ADMIN)
+        from seo_optimus_backend.usage.service import budget_lock
+
+        budget_lock(self, workspace_id)
         if (
             data.user_id == workspace.owner_id
             and (data.role != Role.OWNER or data.status != "active")
@@ -222,6 +225,9 @@ class Repository:
 
     def assign(self, project_id: UUID, user_id: UUID, remove: bool = False) -> None:
         project = self.project(project_id, Permission.ADMIN)
+        from seo_optimus_backend.usage.service import budget_lock
+
+        budget_lock(self, project.workspace_id)
         member = self.session.scalar(
             select(Membership).where(
                 Membership.workspace_id == project.workspace_id,
