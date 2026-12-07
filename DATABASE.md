@@ -22,6 +22,42 @@ Fresh migration, повторный upgrade, preservation и rollback/recovery �
 UUID-БД из template0 с cleanup; previous revision отсутствует (N/A). Команды —
 в [README](./README.md#миграции-и-контракты).
 
+## T01: фактическая схема (07.12.2026)
+
+[0002_identity](./infra/migrations/versions/0002_identity.py) применяет immutable
+[DDL snapshot](./infra/migrations/versions/0002_identity_schema.sql) и
+[RLS](./infra/migrations/versions/0002_identity_rls.sql).
+ORM [models](./packages/backend/src/seo_optimus_backend/identity/models.py),
+`alembic check` сравнивает identity metadata. Таблицы: users, workspaces,
+memberships, projects, project_members, markets, project_domains, audit_events.
+UUID генерирует серверный код; timestamps UTC; numeric(18,6) budgets;
+workspace/project version для If-Match. Дополнительные поля логической схемы ниже
+(settings JSONB, email/profile, полный event_meta) пока не созданы.
+Identity уникальна по issuer+oidc_sub, email не объединяет аккаунты.
+Домены имеют random verification_token и nullable verified_at/verification_attempted_at.
+Клиент не задает verification state или tenant IDs в mutation body.
+
+Восемь таблиц используют ENABLE + FORCE RLS. Composite FK связывают project children
+и project_members с workspace/project/membership. Runtime `seo_optimus_runtime`
+наследует `seo_optimus_app`; таблицы принадлежат NOLOGIN `seo_optimus_migrate`.
+Эти роли и scoped read-only `seo_optimus_backup` без superuser/BYPASSRLS/CREATEDB/
+CREATEROLE/REPLICATION. Backup group не обходит RLS и не заменяет restore drill.
+Probe role остается health-only, business repository использует runtime login.
+
+Каждая API/worker transaction задает actor/workspace/project через SET LOCAL semantics
+set_config; membership/permission recheck дополняет RLS. Missing project scope закрыт;
+commit/rollback очищают GUCs, включая повторное использование pooled connection.
+Project lists требуют workspace, children — workspace/project; users self-only,
+workspace listing авторизуется membership по actor. Workspace bootstrap — свой owner.
+Read-only SECURITY DEFINER helpers имеют fixed search_path, без dynamic SQL,
+EXECUTE отозван у PUBLIC. Они устраняют recursive membership RLS.
+В local bootstrap helpers создает PostgreSQL operator; runtime ими не владеет,
+не может SET ROLE migrate или выполнять DDL. Production principal provisioning —
+до staging вместе с vault; local operator CLI не production migration runner.
+Audit append-only: runtime UPDATE/DELETE запрещены. Миграции явные, не при startup.
+Fresh install, upgrade 0001→0002, rollback/recovery проверяются в UUID-БД.
+Destructive downgrade 0002 запрещен; backout требует reviewed forward migration.
+
 ## 1. Соглашения
 UUID PK (`gen_random_uuid()`), `timestamptz` UTC, даты GSC — `date` в календаре провайдера. Money: `numeric(18,6)` USD, original currency/amount separately; counts `bigint`, position `numeric(10,4)`, URL/text UTF-8. JSONB для evidence, provider extensions и версионированных схем, не для основных связей. Все таблицы проекта включают `workspace_id`, `project_id`, `created_at`; изменяемые также `updated_at`. В таблицах ниже эти поля опущены. Обязательны NOT NULL кроме полей с `?`; `UQ` unique; `FK` foreign key. Для scoped FK использовать `(workspace_id,project_id,id)` с составным UQ, исключая cross-tenant references. Секреты — только `secret_ref`, не токены. Soft-delete на projects, физическое удаление по retention job. Immutable observations/versions не изменяются кроме статусов и retention.
 

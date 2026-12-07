@@ -54,7 +54,7 @@ def test_fresh_migration_extensions_and_no_product_tables(database: str) -> None
         assert inspect(connection).get_table_names() == []
         config = migration_config(ROOT)
         config.attributes["connection"] = connection
-        command.upgrade(config, "head")
+        command.upgrade(config, "0001_bootstrap")
         assert (
             MigrationContext.configure(connection).get_current_revision()
             == "0001_bootstrap"
@@ -80,8 +80,7 @@ def test_fresh_migration_extensions_and_no_product_tables(database: str) -> None
             ).scalar_one()
             is True
         )
-        command.current(config, check_heads=True)
-        command.check(config)
+        command.current(config)
 
 
 def test_repeated_upgrade_preserves_existing_extension(database: str) -> None:
@@ -123,7 +122,7 @@ def test_transaction_failure_rolls_back_and_retry_recovers(database: str) -> Non
         command.upgrade(config, "head")
         assert (
             MigrationContext.configure(connection).get_current_revision()
-            == "0001_bootstrap"
+            == "0002_identity"
         )
 
 
@@ -144,7 +143,7 @@ def test_unknown_revision_fails_closed(database: str) -> None:
     with migration_connection(settings, database) as connection:
         assert (
             MigrationContext.configure(connection).get_current_revision()
-            == "0001_bootstrap"
+            == "0002_identity"
         )
 
 

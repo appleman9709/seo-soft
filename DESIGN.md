@@ -75,4 +75,12 @@ Onboarding: create project → enter URL/languages/markets → domain verificati
 Every data component: loading, success, empty (not configured vs zero results), partial, stale, error with retry, forbidden. Persistent filters (URL query), keyboard navigation, visible focus, screen-reader labels, dialogs focus trap, chart data alternative, reduced motion. Tables virtualized or paginated, no client load of 10K rows. Display locale dates/currency, UTC in technical details; exact provider market; no misleading relative time. Mobile: stacked cards, horizontal scroll table, drawer full screen. Show cost with estimate vs actual vs unknown. Toast “queued” not “published”; success only after verification. Use confirmations for disconnect, delete, apply, kill switch change. Never expose API key once stored.
 
 ## 7. Acceptance
+T01 реализует `/login` и `/workspaces`: явный local mock banner, RU/EN copy в
+[identity-copy](./apps/web/src/lib/identity-copy.ts), native accessible forms,
+workspace/project selector с UUID в URL, create forms, реальные settings/domain/market
+reads, ошибки/empty states. Admin forms скрыты для non-owner; API все равно проверяет
+каждую операцию. Selector списки используют bounded cursor pagination.
+Полный dashboard/nav/themes/jobs drawer и остальные UX gates относятся к T04+.
+T01 не отображает SEO-метрики до появления наблюдаемых данных.
+
 Figma/design assets optional, implementation by shadcn tokens. E2E at 1440, 768, 375 widths: onboarding, full audit with partial/resume, issue-to-task, GSC reconnect, keyword edit, quote/cancel, draft/approval conflict, rank unknown, radar partial, kill switch; no horizontal overflow outside tables, no broken deep links. Axe checks automated and manual keyboard/screen reader review of core flows; no critical accessibility violations. Screens backed by real APIs or explicit mock mode. Match all PRD data states; loading skeleton not numeric placeholder. UX copy RU and EN in locale files, no hardcoded translation keys in pages.

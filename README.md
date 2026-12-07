@@ -1,5 +1,7 @@
 # SEO Optimus AI
 
+T01 добавляет локальные auth/tenant boundaries, CRUD и выбор проекта;
+текущая приемка — в [Plan.md](./Plan.md#413-t01--auth-и-tenant-boundaries).
 T00 завершен: окружение, monorepo, locked dependencies, строгие проверки,
 Compose, минимальные Next.js/FastAPI/Celery entrypoints, конфигурация, базовая миграция
 и generated OpenAPI/TypeScript client для health endpoints, Makefile и CI workflow.
@@ -34,7 +36,7 @@ API и worker импортируют общий backend; общий backend не
 Web подключает contracts через `workspace:*`. Общие значения служат проверке связности
 пакетов. В [schemas.py](./packages/backend/src/seo_optimus_backend/schemas.py) добавлена
 базовая Pydantic-модель `StrictModel`: неизвестные поля и неявное преобразование типов
-отклоняются. Ресурсные схемы и HTTP endpoints относятся к следующим задачам.
+отклоняются. T01 wire-схемы, серверная валидация и HTTP endpoints описаны в [API](./API.md).
 
 ## Манифесты и зависимости
 
@@ -58,9 +60,37 @@ Web подключает contracts через `workspace:*`. Общие знач
   [eslint.config.mjs](./eslint.config.mjs). Приложения/contracts проверяются TypeScript 6.0.3.
   Генератор openapi-typescript 7.13.0 требует peer TypeScript ^5.x, поэтому изолирован
   в [tools/openapi](./tools/openapi/package.json) с TypeScript 5.9.3. Peer checks остаются строгими.
-  Alembic 1.20.1 и SQLAlchemy 2.1.9 — Python dev dependencies локальных миграций.
+  Alembic 1.20.1 — dev dependency миграций; SQLAlchemy 2.1.9 также runtime dependency.
+  T01: PyJWT[crypto] 2.15.1 и dnspython 2.9.2, зафиксированы в [uv.lock](./uv.lock).
 
 ## Установка и проверки
+
+### Локальные проекты и mock-вход T01
+
+Production auth-провайдер пока не подключен. Для явно помеченной локальной разработки:
+
+```bash
+make setup
+make infra-up
+make migrate
+SEO_DEV_AUTH_ENABLED=true make dev
+```
+
+Откройте `http://127.0.0.1:13000/login`. Аккаунты `owner` и `colleague` — синтетические,
+без паролей; не предназначены для внешней сети/production. Флаг по умолчанию false.
+Создавайте отдельные mock workspace/project; project selector сохраняет UUID в URL.
+Назначения registered users/ролей доступны owner через documented API; email invites нет.
+Домен `owned` сначала unverified; DNS challenge возвращает API и показывает интерфейс.
+T01 не выполняет HTTP к сайтам и не включает CMS writes/платные интеграции.
+
+[init_local_identity](./scripts/init_local_identity.py) при `infra-up` создает отдельный
+неадминистративный runtime login, NOLOGIN app/migrate/backup groups и private auth key.
+Пароль/ключ в ignored runtime files 0600; не выводите их в терминал/логи/URL.
+Миграция явная; API/worker не используют operator credentials.
+`make test-e2e` включает mock только в дочернем тестовом окружении, мигрирует dev DB и
+проверяет 1440/768/375 px. Синтетические пространства тестов отключаются в teardown.
+Cookies HttpOnly/SameSite=Strict, local HTTP exception Secure=false; production
+требует отдельного OIDC/BFF/MFA/TLS acceptance.
 
 Команды выполняются из корня проекта в подготовленном окружении. Если песочница
 блокирует системные инструменты, требуется штатное разрешение запуска вне нее.

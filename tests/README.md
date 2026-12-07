@@ -1,5 +1,26 @@
 # Проверки
 
+T01: [unit identity](./unit/test_identity.py) проверяет synthetic RSA JWT validation,
+key/algorithm/claim confusion, auth disabled/missing, permission sets, input validation
+и exact DNS proof. [Tenant isolation integration](./integration/test_tenant_isolation.py)
+использует настоящую runtime DB role на собственных UUID-БД из template0:
+upgrade 0001→0002 и schema drift, RLS FORCE/ownership, API IDOR/membership/revocation,
+worker permission recheck, missing scope/pool reuse, UQ/FK, If-Match, domain proof,
+pagination и soft-delete. DNS resolver инъецирован fixture; live DNS в тестах отсутствует.
+Запуск: `RUN_LOCAL_MIGRATION_TESTS=1 uv run --locked --all-packages pytest tests/integration/test_tenant_isolation.py`.
+Нужны `make infra-up` и locked setup; disposable databases удаляются в finally.
+Bootstrap migration тест сохраняет проверки конкретной ревизии 0001; head теперь 0002.
+
+[Identity e2e](./e2e/identity.spec.ts): native browser mock login, HttpOnly cookie,
+workspace/project create/switch, reload, EN, foreign-project rejection на 1440/768/375;
+никаких external subresources. Тестовые пространства отключаются в afterEach;
+`make test-e2e` сначала выполняет explicit migration и после запуска требует
+LOCAL_APPS_STOPPED. Финальные counts, ошибки/повторные проверки — в
+[Plan](../Plan.md#413-t01--auth-и-tenant-boundaries).
+Эти проверки не подтверждают production OIDC/MFA, полный SSRF/CMS/axe/SLO gate.
+
+## История bootstrap T00
+
 Каталоги зарезервированы по [архитектуре](../ARCHITECTURE.md):
 
 - [unit/](./unit/), [integration/](./integration/), [contract/](./contract/).

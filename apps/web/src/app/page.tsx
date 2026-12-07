@@ -28,7 +28,7 @@ export default async function Home(): Promise<ReactNode> {
         </dl>
         <a className="button" href="/">Проверить снова</a>
       </section>
-      <p>Бизнес-функции еще не подключены. Здесь показаны результаты текущей проверки локальных сервисов.</p>
+      <p><a href="/workspaces">Открыть проекты</a></p>
       <span hidden data-contract-package={contractsPackageName} />
     </main>
   );

@@ -18,10 +18,10 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def test_single_bootstrap_head_and_offline_sql() -> None:
     config = migration_config(ROOT)
-    assert ScriptDirectory.from_config(config).get_heads() == ["0001_bootstrap"]
+    assert ScriptDirectory.from_config(config).get_heads() == ["0002_identity"]
     stream = StringIO()
     config.output_buffer = stream
-    command.upgrade(config, "head", sql=True)
+    command.upgrade(config, "0001_bootstrap", sql=True)
     result = stream.getvalue()
     assert "CREATE EXTENSION IF NOT EXISTS pgcrypto" in result
     assert "CREATE EXTENSION IF NOT EXISTS vector" in result
@@ -29,6 +29,28 @@ def test_single_bootstrap_head_and_offline_sql() -> None:
     assert "CREATE TABLE projects" not in result
     assert "CREATE TABLE jobs" not in result
     assert "PASSWORD" not in result
+
+
+def test_identity_sql_includes_forced_rls_and_no_jobs() -> None:
+    config = migration_config(ROOT)
+    stream = StringIO()
+    config.output_buffer = stream
+    command.upgrade(config, "head", sql=True)
+    sql = stream.getvalue()
+    for table in (
+        "users",
+        "workspaces",
+        "memberships",
+        "projects",
+        "project_members",
+        "markets",
+        "project_domains",
+        "audit_events",
+    ):
+        assert f"CREATE TABLE {table}" in sql
+        assert f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY" in sql
+    assert "CREATE TABLE jobs" not in sql
+    assert "PASSWORD" not in sql
 
 
 def test_online_alembic_requires_explicit_connection() -> None:

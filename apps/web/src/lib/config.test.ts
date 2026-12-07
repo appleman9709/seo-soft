@@ -33,6 +33,7 @@ await test("process environment overrides .env but empty values fail", () => {
 });
 
 for (const [key, value] of [
+  ["SEO_DEV_AUTH_ENABLED", "yes"], ["SEO_DEV_AUTH_ENABLED", "1"],
   ["SEO_API_PORT", "abc"], ["SEO_API_PORT", "0"], ["SEO_API_PORT", "65536"],
   ["SEO_API_PORT", "18000.0"], ["SEO_API_PORT", "13000"],
   ["SEO_POSTGRES_PORT", "-1"], ["SEO_ENVIRONMENT", "production"],
@@ -70,6 +71,13 @@ for (const text of [
 
 await test("matching quotes are data", () => {
   assert.deepEqual(parseEnv("# comment\nSEO_API_PORT='18100'\r\n"), { SEO_API_PORT: "18100" });
+});
+
+await test("mock auth requires an explicit local flag", () => {
+  fixture((root) => {
+    assert.equal(loadWebConfig(root, {}).devAuthEnabled, false);
+    assert.equal(loadWebConfig(root, { SEO_DEV_AUTH_ENABLED: "true" }).devAuthEnabled, true);
+  });
 });
 
 await test("symlinked env file fails closed", () => {

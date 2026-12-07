@@ -1,8 +1,11 @@
 # План реализации SEO Optimus AI
 
-Дата: 02.12.2026. Основание: спецификации версии 1.1. Статус: шаги 1–9 раздела 4.1 и T00 DONE; локальная приемка и remote CI пройдены. Следующий ID — T01 (не начат).
+Обновлено: 07.12.2026. T00 и T01 DONE. Локальная приемка и remote CI T01 пройдены; см. 4.13. Следующий ID — T02 (не начат).
 
 ## 1. Основание и текущее состояние
+
+Снимок T00 ниже относится к 02.12.2026 и сохранен для истории. Актуальная
+реализация identity/roles/RLS и приемка T01 — в 4.13.
 
 План составлен после чтения [AGENTS.md](./AGENTS.md), [PRD.md](./PRD.md), [ARCHITECTURE.md](./ARCHITECTURE.md), [DATABASE.md](./DATABASE.md), [API.md](./API.md), [SECURITY.md](./SECURITY.md), [PROMPTS.md](./PROMPTS.md), [DESIGN.md](./DESIGN.md), [ROADMAP.md](./ROADMAP.md) и [TASKS.md](./TASKS.md).
 
@@ -14,7 +17,7 @@
 - Ошибки `python3`, `make`, `git` и `xcode-select` внутри песочницы не подтвердили отсутствие Developer Tools на компьютере. Вне песочницы эти инструменты работают; переустановка Developer Tools не потребовалась.
 - История Git не проверялась: локальный каталог Git отсутствует, инициализация в шагах 1–3 не проводилась.
 
-Завершены шаги 1–9 раздела 4.1. Результаты и ошибки — в разделах 4.3–4.12; статус T00 и evidence — в [TASKS.md](./TASKS.md). Следующий ID — T01, отдельная задача auth/tenant boundaries.
+Завершены шаги 1–9 раздела 4.1. История T00 — 4.3–4.12; текущая реализация T01, проверки и ошибки — 4.13. Статусы и evidence — в [TASKS.md](./TASKS.md). T02 не начат.
 
 ## 2. Цель и границы поставки
 
@@ -857,6 +860,78 @@ schema не менялись. Диагностические service logs мас
 Следующий ID — **T01**; он не начат в этом запуске. Полные product/tenant/SSRF/CMS/axe/SLO
 gates остаются в своих задачах и не засчитываются как выполненные bootstrap smoke.
 
+### 4.13. T01 — auth и tenant boundaries
+
+Дата: 07.12.2026. Исполнитель: Codex. **Статус: DONE** — локальная приемка и оба
+jobs remote CI успешны. T02 не начат.
+
+**Реализация:** уточнены [API](./API.md), [DATABASE](./DATABASE.md) и [SECURITY](./SECURITY.md).
+Typed SQLAlchemy identity models, migration 0002 и composite FK; восемь таблиц с
+ENABLE/FORCE RLS. Неадминистративный runtime login, NOLOGIN app/migrate/backup groups,
+transaction-local scope, permission sets, повторная проверка worker и pool reuse.
+Pinned RS256 OIDC validator проверяет issuer/audience/signature/exp/iat/sub;
+production provider не подключен. Mock owner/colleague включается только явным
+SEO_DEV_AUTH_ENABLED=true (default false), key в private ignored file. User identity
+issuer+sub без email/PII. CRUD workspace/project/domain/market, role/assignment/revocation,
+settings/budgets, bounded cursor 50/max 200, If-Match + row lock, sanitized errors и
+атомарный append-only audit. DNS TXT proof с timeout/results/cooldown; edit сбрасывает proof.
+Generated OpenAPI/client обновлены; Next /login и /workspaces: RU/EN, create/select,
+URL scope, реальные settings/domains/markets, empty/error и owner-only admin forms.
+BFF cookie HttpOnly/SameSite=Strict, Origin check; без localStorage.
+
+| Финальная локальная проверка | Результат |
+|---|---|
+| `make check` | PASS: Ruff/format, mypy 46 files, typed ESLint/strict TS, 95 Python unit (2.41 s), 49 Node, 4 bootstrap security, 1 deterministic load, build и schema/client drift |
+| `RUN_LOCAL_INFRA_RECREATE=1 make test-integration` | **25 passed / 0 skipped, 40.81 s**: infra recreate/readback, fresh/0001→0002 migration, rollback/recovery, schema drift, API/worker/DB boundaries |
+| Focused tenant suite | 4 scenarios; assignment removal/revocation, permission sets, missing scope/pool reuse, scoped CRUD, proof reset/mismatch; composite FK SQLSTATE 23503 отдельно под operator |
+| `make test-e2e` | **6 passed, 6.9 s**: bootstrap + identity на 1440/768/375, cookie/create/switch/reload/RU-EN/foreign project, отдельный regression с 51 workspace + 51 project за первой cursor page, **LOCAL_APPS_STOPPED** |
+| Repeated setup + migration | LOCAL_IDENTITY_READY, existing credentials preserved, MIGRATION_OK; runtime login не владеет таблицами/DDL, группы без опасных flags/inherited roles |
+| Remote CI | [Run 47765158818](https://github.com/appleman9709/seo-soft/actions/runs/47765158818), completed/success; checks + local-stack SUCCESS на code SHA e2eb0722208b5927742d435671aee62a7e596c15 |
+
+**Ошибки и исправления:**
+
+| Наблюдение | Исправление / результат |
+|---|---|
+| Sandbox xcode-select error; Colima остановлен | Штатное разрешение toolchain вне sandbox, запуск существующего профиля. Developer Tools не переустанавливались; глобальный Docker context остается default |
+| Старые tests ожидали head 0001 и только health paths | Исторический bootstrap test привязан к 0001, добавлены identity SQL/schema/auth assertions; проверки не отключены |
+| Первый owner membership INSERT нарушал RLS | Явное owner read policy устранило зависимость от создаваемой тем же statement строки; cross-tenant tests passed |
+| Два Python modules test_identity конфликтовали | Integration переименован в test_tenant_isolation; strict mypy сохранен |
+| exactOptionalPropertyTypes отклонил cursor: undefined | Отсутствующее query field не передается, strict setting сохранен |
+| Chromium: select label timeout, stale URL после redirect, cleanup маскировал timeout | Role-based combobox locator, URL waits, bounded locator timeout, afterEach cleanup; два полных повтора 5/5 PASS |
+| Разовый PermissionError в прежнем process-group unit | Последующие полные повторы прошли без изменения supervisor/ослабления теста; причина первого errno не установлена |
+| Новый FK test использовал нетипизированный Table.insert | Typed insert(Model), финальный mypy и runtime FK test passed |
+| Разрешенный deep link за первой страницей selector считался недоступным | Direct scoped workspace GET и добавление текущего selection; отдельный 51/51 browser regression passed |
+| Новый browser fixture использовал toSorted вне ES2022 test lib | Copy + sort, без изменения target/lib или ослабления TS/ESLint |
+
+**Файлы:** [identity backend](./packages/backend/src/seo_optimus_backend/identity/),
+[API router](./apps/api/src/seo_optimus_api/identity.py)/[app](./apps/api/src/seo_optimus_api/main.py),
+[migration + SQL snapshots](./infra/migrations/versions/), [Alembic](./infra/migrations/env.py),
+[role bootstrap](./scripts/init_local_identity.py)/[supervisor](./scripts/dev.py),
+config/local adapters, backend manifest/uv.lock, .env.example и Makefile;
+[login](./apps/web/src/app/login/), [workspace UI/actions](./apps/web/src/app/workspaces/),
+web identity/copy/config/tests/CSS/home; [contracts](./packages/contracts/),
+unit/integration/e2e suites и config tests; README/tests README,
+API/DATABASE/SECURITY/ARCHITECTURE/DESIGN, Plan/TASKS.
+
+**Границы:** production issuer/login/MFA/key rotation, TLS Secure cookies и production
+migration principal требуют staging acceptance. Secure=false — только HTTP loopback;
+production environment запрещен config. Backup group не заменяет restore drill.
+Full UI shell/axe/SSRF/storage/jobs/CMS — T02/T04/T05+. Новые deps обоснованы:
+PyJWT[crypto] 2.15.1 вместо собственной JWT-криптографии; dnspython 2.9.2 для bounded TXT,
+SQLAlchemy 2.1.9 теперь runtime. Official library docs проверены 07.12.2026 (ARCHITECTURE).
+Live SEO/LLM/GSC/CMS, paid calls, production и live DNS/site verification не выполнялись;
+tests используют synthetic resolver. Поставка — [draft PR #24](https://github.com/appleman9709/seo-soft/pull/24),
+ветка codex/t01-auth-tenant-boundaries поверх T00, без merge. **Следующий ID — T02.**
+
+**Remote acceptance:** [code commit e2eb072](https://github.com/appleman9709/seo-soft/commit/e2eb0722208b5927742d435671aee62a7e596c15).
+CI checks: 95 unit (7.70 s), 49 Node, 4 security (0.79 s), 1 load (0.38 s),
+lint/format/mypy 46/strict TS/build/drift passed. Local-stack: MIGRATION_OK,
+**24 integration passed / 1 explicit recreate skip, 45.87 s**; skip закрыт локальным
+RUN_LOCAL_INFRA_RECREATE=1 (25/0). Chromium **6 passed, 13.1 s**, LOCAL_APPS_STOPPED,
+service cleanup SUCCESS. Локальные fixtures первого failed browser run (3 пространства)
+также отключены scoped repository cleanup; текущие browser fixtures закрывает afterEach.
+После code acceptance меняется только итоговая документация; обязательные gates не ослаблены.
+
 ## 5. Этапы реализации и условия перехода
 
 Оценки взяты из [ROADMAP.md](./ROADMAP.md): для одного опытного разработчика с Codex, без календарных обязательств. Последовательный диапазон — 17–31 неделя; уточнять после T00 и первых измерений. Возможность независимых ветвей ниже описывает зависимости, а не поручение запускать несколько агентов.
@@ -911,7 +986,7 @@ gates остаются в своих задачах и не засчитываю
 
 До соответствующих задач требуется конкретизация контрактов, пока описанных укрупненно:
 
-- T01: точные схемы CRUD, membership management, domain verification и permission matrix, включая операции удаления/отключения.
+- T01: схемы CRUD/membership/domain verification/permission matrix закреплены в API/DATABASE/SECURITY (4.13); локальная и remote CI приемка пройдены.
 - T02/T03: domain enums для типов и состояний сущностей; хранение quotes и их связь с reservation; граница постановки job и резервирования в одной транзакции.
 - T08/T09: контракты сравнения аудитов, issue detail/retest, расширенная модель coverage и lineage продолжения.
 - T18: безопасный upload/finalize, approval версий источников и удаление данных из vectors/objects/caches.
@@ -959,4 +1034,6 @@ gates остаются в своих задачах и не засчитываю
 
 После каждого Txx обновлять шаблон статуса в [TASKS.md](./TASKS.md): status, owner, даты, acceptance evidence, измененные файлы, ограничения и следующая зависимость. При незакрытой обязательной приемке задача остается IN_PROGRESS или BLOCKED с объяснением; готовность отдельных частей не равна DONE.
 
-**Шаги 1–9 раздела 4.1 и T00 — DONE, 02.12.2026.** Локальная приемка и оба jobs remote CI пройдены; SHA/run, проверки, исправления и ограничения отражены в 4.3–4.12. Следующий ID — **T01 (auth/tenant boundaries)**, статус TODO. Публикация выполнена в отдельную ветку с PR #23; main не изменен. T01 в этом запуске не начинался.
+**T00 и T01 — DONE, 07.12.2026.** Локальная приемка и remote CI T01 пройдены;
+реализация, проверки, ошибки и ограничения — 4.13. Следующий ID — **T02**, не начат.
+Production/live providers/CMS не подключались; PR #24 остается draft, merge не выполнялся.

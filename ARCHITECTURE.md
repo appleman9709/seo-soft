@@ -51,6 +51,21 @@ flowchart TD
 Backend modules: identity, projects, integrations, jobs, usage, crawl, audit, gsc, keywords, content, linking, schema, serp, radar, geo, changes, tasks. Each owns service/repository; access by service interfaces, not arbitrary cross-module SQL. Alembic migrations; SQLAlchemy 2 typed models; Pydantic schemas; ruff, mypy, pytest; pnpm, ESLint, TypeScript strict, Playwright e2e. Pin versions using lockfiles, do not assume versions from spec.
 
 ## 3. Job orchestration
+T01 adds [identity backend](./packages/backend/src/seo_optimus_backend/identity/),
+[API router](./apps/api/src/seo_optimus_api/identity.py), forced RLS migration,
+and Next server-rendered login/workspace/project selector using the generated client.
+Short synchronous SQLAlchemy/psycopg transactions run in FastAPI's thread pool;
+blocking DB/DNS work stays outside the async event loop. Function-scoped dependency
+commits before HTTP success, so DB conflicts remain typed HTTP errors.
+Scope comes from verified principal + DB membership and lasts one transaction.
+Worker guard rechecks permissions independently of queued/tool input.
+PyJWT[crypto] 2.15.1 handles cryptography/claims, dnspython 2.9.2 bounded TXT proof;
+SQLAlchemy 2.1.9 is now a runtime dependency. Official references checked 07.12.2026:
+https://pyjwt.readthedocs.io/en/stable/usage.html and
+https://dnspython.readthedocs.io/en/stable/resolver-class.html.
+Production OIDC provider remains unselected; pinned-key adapter and explicit local
+mock are the T01 scope. No provider HTTP, CMS writes or durable jobs were added.
+
 API validates tenant, request, limits; transaction inserts job + budget reservation + outbox event. Dispatcher publishes Celery task at-least-once; worker locks job/step, rechecks permission, obtains lease, heartbeat and checkpoints. Terminal status: succeeded, partial, failed, canceled; queued → running → terminal or retry_wait → queued. `cancel_requested` flag cooperative; noncancelable CMS step can complete and must be reconciled. Stale heartbeat reaper reconciles provider receipts before retry. Postgres is truth. Progress = completed units / discovered units; show stage and coverage even if denominator changes. SSE with event sequence and polling fallback. No secret in queue payloads, only IDs.
 
 Queues: control (scheduler/outbox), crawl-http, crawl-js, gsc, serp, llm, cms. Per-tenant concurrency quotas and per-host crawl token bucket; JS containers with egress policy. Start small: API 2 processes, HTTP 1 worker (concurrency configurable), JS 1 worker (2 pages max), other queues separated. Measure before scaling. Scheduler locks due jobs by schedule/window and creates idempotent unique run keys. Use UTC for machine times; UI timezone project setting, GSC calendar dates remain provider dates.

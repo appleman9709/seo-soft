@@ -15,4 +15,10 @@ dd { margin: 0; }
 .button { display: inline-block; color: #fff; background: #15803d; padding: 10px 16px; border-radius: 6px; text-decoration: none; }
 .button:hover { background: #166534; }
 :focus-visible { outline: 3px solid #172033; outline-offset: 4px; }
+form { display: grid; gap: 12px; margin: 16px 0; }
+label { display: grid; gap: 6px; font-size: 14px; }
+input, select, button { font: inherit; padding: 10px; border: 1px solid #526177; border-radius: 6px; min-width: 0; max-width: 100%; }
+button { cursor: pointer; background: #15803d; color: #fff; }
+section + section, section + form { margin-top: 24px; }
+dd, code { overflow-wrap: anywhere; }
 @media (max-width: 480px) { main { margin: 32px auto; padding: 0 16px; } section { padding: 16px; } }
