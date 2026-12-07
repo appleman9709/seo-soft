@@ -134,6 +134,54 @@ unique run key вместе с version; изменение конфигурац�
 versioned intent. Job/outbox и next_run_at/version меняются атомарно под row lock.
 Cron/calendar DST и paid schedule types пока отсутствуют — явное уточнение каталога.
 
+### T03: synthetic provider gateway и бюджеты (07.12.2026)
+
+Единственный provider `fixture`, capability `check`, model `fixture-check-v1`.
+Все quote, usage, ledger и cost помечены `mode: synthetic`. Rate card —
+[fixture_rates.json](./packages/backend/src/seo_optimus_backend/usage/fixture_rates.json):
+тестовый тариф, не цена реального поставщика. `SEO_MOCK_PROVIDER_ENABLED=false`
+по умолчанию; paid/live/CMS flags остаются выключенными.
+`/p` = `/api/v1/projects/{project_id}`, `/w` = `/api/v1/workspaces/{workspace_id}`.
+R — reader, E — editor, O — owner.
+
+| Метод и путь | Права | Контракт |
+|---|---|---|
+| GET `/p/providers` | R | capabilities, mode, enabled, model/rate version, max units; без секретов |
+| POST `/p/jobs/quote` | E | `{model,units,scenario?}`; 201 `{id,request,mode,rate_version,estimate_low_usd,estimate_high_usd,expires_at,month_utc}` |
+| POST `/p/jobs` | E | 202 + Location, UUID Idempotency-Key; `{type:"provider.fixture",quote_id,request,deadline_at?}` |
+| GET `/p/usage`, GET `/w/usage` | R / O | UTC month, budget, held, unknown held, known actual, nullable actual, complete, local kill flag |
+| GET `/p/usage/ledger`, GET `/p/usage/notices` | R | UUID cursor, default 50/max 200; persistent 80/100% notices |
+| PUT `/p/budget`, PUT `/w/budget` | O | full `{monthly_budget_usd,operations_stopped}`, If-Match, settings version/ETag, audit |
+| POST `/p/jobs/{id}/reconcile` | O | receipt lookup only, не отправляет новую операцию; settled replay идемпотентен |
+| POST `/p/jobs/{id}/retry` | E | provider job требует новый quote/body и тот же request; uncertain original блокирует retry |
+
+`units` 1–100; explicitly synthetic scenarios: success, partial, rate_limit_once,
+unauthorized_once, forbidden, unknown, timeout_after_accept, malformed. URL/prompt/
+HTTP/project scope/credential fields запрещены. Schedules пока только checkpoint.
+Provider progress stage — `provider`; cost содержит reserved/held/nullable actual/state.
+Decimal money возвращается строками.
+
+Quote имеет expiry ≤600 секунд, canonical request hash, rate snapshot и UTC month;
+потребляется один раз, сам по себе не резервирует средства. Job, reservation, ledger,
+consumed quote, event и outbox коммитятся вместе. Идемпотентный replay job работает
+после expiry quote. Caps default zero: quote/submit требуют оба положительных cap,
+headroom и выключенные kill switches. Снижение cap ниже exposure запрещено также
+через старые settings endpoints. At most 200 active unconsumed quotes/project.
+Workspace usage owner-only; editors получают только admission/threshold, без сумм
+и ledger других проектов. Notices — persistent API records, доставка/UI позже.
+
+Stable codes: `PROVIDER_DISABLED`, `PROVIDER_CAPABILITY_UNAVAILABLE`, `QUOTE_EXPIRED`,
+`QUOTE_CONSUMED`, `QUOTE_MISMATCH`, `BUDGET_PERIOD_CHANGED`, `PROJECT_BUDGET_EXCEEDED`,
+`WORKSPACE_BUDGET_EXCEEDED`, `BUDGET_BELOW_EXPOSURE`, `OPERATIONS_STOPPED`,
+`NEW_QUOTE_REQUIRED`, `QUOTE_QUOTA_EXCEEDED`, `PROVIDER_RATE_LIMIT`, `CREDENTIAL_EXPIRED`,
+`PROVIDER_FORBIDDEN`, `PROVIDER_OUTCOME_UNKNOWN`, `PROVIDER_COST_EXCEEDED`.
+
+Unknown receipt/cost остаётся null и reserved, включая cancel/kill/revocation/new month.
+Automatic reconciliation bounded; exhaustion завершает job failed/unknown с hold.
+Owner может позже сверить тот же job даже с отключённым provider/kill: только receipt
+lookup, новые job events, без submit. Actual выше quote сохраняется достоверно, job
+fails, admission блокирует превышение cap. Реальные тарифы/API требуют своих spikes.
+
 ### Каталог остальных endpoints (план)
 
 R=viewer and above, E=editor/owner (approver can read and approve; editing only if separately granted), A=approver/owner, O=owner. Actual check is permission set, not role ordering. Async endpoints use Jobs.

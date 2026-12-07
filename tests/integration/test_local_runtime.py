@@ -32,6 +32,7 @@ ENV = {
     "SEO_API_PORT": "18100",
     "SEO_WEB_PORT": "13100",
     "SEO_DEV_AUTH_ENABLED": "true",
+    "SEO_MOCK_PROVIDER_ENABLED": "true",
 }
 CONFIG = load_settings(ROOT, ENV)
 API_ORIGIN = f"http://127.0.0.1:{CONFIG.api_port}"
@@ -290,6 +291,84 @@ def test_durable_job_roundtrip_and_duplicate_delivery(
         ]
         assert [e["seq"] for e in events] == list(range(1, len(events) + 1))
         assert sum(e["event_type"] == "job.finished" for e in events) == 1
+    finally:
+        assert (
+            client.delete(
+                API_ORIGIN + f"/api/v1/workspaces/{wid}",
+                headers={**headers, "If-Match": '"1"'},
+            ).status_code
+            == 204
+        )
+
+
+def test_synthetic_provider_roundtrip_through_real_celery(
+    runtime: tuple[httpx2.Client, subprocess.Popen[bytes]],
+) -> None:
+    from decimal import Decimal
+
+    from seo_optimus_backend.identity.auth import DevVerifier
+    from seo_optimus_worker.app import create_celery
+
+    client, _ = runtime
+    headers = {
+        "Authorization": "Bearer "
+        + DevVerifier(LocalServices(ROOT).auth_key()).issue("owner")
+    }
+    workspace = client.post(
+        API_ORIGIN + "/api/v1/workspaces",
+        headers=headers,
+        json={"name": "Synthetic provider worker", "monthly_budget_usd": "1"},
+    )
+    assert workspace.status_code == 201, workspace.text
+    wid = workspace.json()["id"]
+    try:
+        project = client.post(
+            API_ORIGIN + f"/api/v1/workspaces/{wid}/projects",
+            headers=headers,
+            json={
+                "name": "Synthetic provider fixture",
+                "primary_url": "https://example.com/",
+                "default_locale": "ru-KZ",
+                "monthly_budget_usd": "1",
+            },
+        )
+        assert project.status_code == 201, project.text
+        path = API_ORIGIN + f"/api/v1/projects/{project.json()['id']}"
+        request = {
+            "model": "fixture-check-v1",
+            "units": 5,
+            "scenario": "timeout_after_accept",
+        }
+        quote = client.post(path + "/jobs/quote", headers=headers, json=request)
+        assert quote.status_code == 201, quote.text
+        result = client.post(
+            path + "/jobs",
+            headers={**headers, "Idempotency-Key": str(uuid4())},
+            json={
+                "type": "provider.fixture",
+                "request": request,
+                "quote_id": quote.json()["id"],
+            },
+        )
+        assert result.status_code == 202, result.text
+        jid = result.json()["id"]
+        celery = create_celery(LocalServices(ROOT))
+        for _ in range(2):
+            celery.send_task("jobs.execute", args=[jid], queue="control", retry=False)
+        deadline = time.monotonic() + 20
+        while True:
+            out = client.get(path + f"/jobs/{jid}", headers=headers).json()
+            if out["status"] == "succeeded":
+                break
+            assert out["status"] in {"queued", "running", "retry_wait"}, out
+            assert time.monotonic() < deadline, (
+                "Synthetic receipt reconciliation did not finish"
+            )
+            time.sleep(0.1)
+        assert Decimal(out["cost"]["actual_usd"]) == Decimal("0.05")
+        assert Decimal(out["cost"]["held_usd"]) == 0
+        ledger = client.get(path + "/usage/ledger", headers=headers).json()["items"]
+        assert len(ledger) == 1 and ledger[0]["mode"] == "synthetic"
     finally:
         assert (
             client.delete(

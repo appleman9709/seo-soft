@@ -1,6 +1,6 @@
 # Backlog разработки SEO Optimus AI
 
-Версия 1.1 | Обновление 07.12.2026: T00/T01/T02 DONE (local acceptance и remote CI PASS), T03–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
+Версия 1.1 | Обновление 07.12.2026: T00/T01/T02 DONE (local acceptance и remote CI PASS), T03 IN_PROGRESS, T04–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
 
 ## R0 — Foundation
 | ID | Задача / размер | Depends | Deliverable и acceptance |
@@ -67,8 +67,24 @@
   skip, 39.11 s); финальный CI PASS, 29 integration + 1 recreate skip (52.42 s),
   6 e2e (13.5 s) и cleanup. Блокеров приемки нет.
   Файлы/ошибки/ограничения — [Plan.md, 4.14](./Plan.md#414-t02--durable-job-engine).
-- **Next dependency:** T03; не начат. Paid/CMS/cron/production supervisor и UI drawer
+- **Next dependency:** T03 выполняется. Paid/CMS/cron/production supervisor и UI drawer
   не входят в этот срез; ограничения явно сохранены в Plan/API.
+
+### Статус T03 — 07.12.2026
+
+- **Status:** IN_PROGRESS, Codex; начат 07.12.2026.
+- **Scope:** synthetic capability registry и async adapter, scoped secret-store
+  abstraction, quote/atomic reserve/ledger, UTC budgets workspace/project,
+  owner kill switches, typed retry/reconciliation и unknown receipt holds.
+- **Evidence:** local `make check` PASS (123 unit, 50 Node, 4 security, 1 load,
+  lint/types/drift/build); integration 46/0 skipped (56.26 s, recreate и
+  previous→0004 preservation, real Celery receipt), 6 Chromium e2e (7.1 s),
+  LOCAL_APPS_STOPPED; credential scan 42 source files PASS. Remote CI ожидается.
+  Файлы/команды/ошибки — [Plan 4.15](./Plan.md#415-t03--provider-gateway-и-контроль-расходов).
+- **Limitations:** единственный явно synthetic fixture provider, флаг default
+  false; live rates/models/API и production vault отсутствуют. CMS и платный
+  бюджет выключены. UI shell — T04; реальные adapters — профильные T10/T12/T23+.
+- **Next dependency:** после закрытия T03 — T04; следующие задачи не начаты.
 
 ## R1 — MVP analytics
 | ID | Задача / размер | Depends | Deliverable и acceptance |

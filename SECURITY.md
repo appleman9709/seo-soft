@@ -94,5 +94,29 @@ Apply transaction: check exact version/role/policy/domain/capabilities; load fre
 ## 6. Quotas and cost controls
 Atomic monthly UTC project and workspace caps; quote rate card version, estimate high bound, expiry; reserve before start under row lock, check budget at each batch, release only known unused balance. Unknown charge remains reserved until reconciliation. Per-job resource/cost limits, URL/depth/token limits, bounded request and batch timeouts, heartbeat and stuck-job recovery; overall audit deadline optional (null by default), explicit when configured; hard deadlines for other jobs as applicable; max in-flight paid requests, provider rate limiter and retry jitter. 80% budget warning, 100% block by default. Cost per unit includes search tool fees/repeats/region/device, not just tokens. No paid jobs in CI or default local setup. User-facing ledger and export with no provider secrets.
 
+### T03 enforcement (07.12.2026)
+
+Реализация закрыта на synthetic fixture; платные/live/CMS интеграции выключены.
+Сервер связывает quote, stored actor/project, job, reservation и idempotency в одной
+транзакции. Workspace lock сериализует общий cap, settings и kill; он сохраняется
+во время bounded submit, чтобы kill линейно предшествовал или следовал отправке.
+Перед каждой отправкой повторяются permission/rate/expiry/month/cap checks,
+проверяются inflight и interval policy.
+
+Durable intent коммитится до submit. Timeout/malformed receipt/crash/unknown после
+этого commit разрешает только receipt lookup, даже при отсутствии provider record.
+Retry submit возможен только после typed rejected с подтверждёнными zero charge/
+processed: transient 429/503 max 3 с exponential jitter/Retry-After; 401 с одной
+refresh-попыткой; 403 permanent. Unknown cost удерживается после cancel/kill/
+revocation/month rollover. Bounded reconcile исчерпан — hold остаётся; owner может
+выполнить read-only сверку. Provider exception text не логируется.
+
+Scoped secret-store protocol принимает server-bound SecretRef после reauthorization;
+local adapter читает только private 0700 directories/0600 files с dir_fd/O_NOFOLLOW,
+size bounds и SecretStr. Credentials не входят в wire/queue/quote/ledger.
+Production vault/OAuth lifecycle — перед live; fixture не требует секрета.
+Workspace helpers не раскрывают editor суммы/IDs других проектов, owner получает
+агрегированный workspace usage. Notices 80/100% persistent/scoped, внешних сообщений нет.
+
 ## 7. Retention / response / deployment
 Retention defaults DATABASE.md; configurable for legal requirements, user deletion and backups expiry, documented legal holds. Data export owner/authorized viewer scoped and signed. Incident process: disable affected credentials/writes, preserve redacted logs, assess tenant exposure, notify owner per obligations, rotate, fix and verify. Daily encrypted backups; restore test quarterly and before major migrations. Dev/staging/prod separate credentials and data; CI dependency/SAST/secret scans, lockfiles, SBOM optional, image scan; protected branches and review. No production deployment with unaddressed critical/high findings. Access review quarterly. CSP/frame restrictions, CORS explicit origins, security headers, input limits and rate limiting. Security test suite required each release. Documentation: OWASP ASVS and SSRF guidance https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html ; Google Search policies https://developers.google.com/search/docs/essentials/spam-policies .

@@ -97,6 +97,28 @@ missed UTC windows; cron/calendar DST не поддерживаются. Нов�
 [configuration](https://docs.celeryq.dev/en/stable/userguide/configuration.html) и
 [SQLAlchemy locking](https://docs.sqlalchemy.org/en/21/core/selectable.html).
 
+### T03: gateway и accounting (07.12.2026)
+
+[usage](./packages/backend/src/seo_optimus_backend/usage/) разделяет contracts,
+registry/rate config, scoped secret abstraction, accounting и execution. Registry
+выполняет capabilities/quote; async adapter — submit/reconcile/health/refresh;
+Receipt validation — normalize, reconcile включает polling. Отдельные live poll
+API появятся с профильными adapters. Сейчас только fixture-check-v1/synthetic,
+default flag false, никакого произвольного HTTP/SQL/credential wire input.
+
+Job + quote consumption + reservation/ledger + outbox атомарны. Worker сохраняет
+fenced prepared intent отдельным commit до submit. Неизвестный исход разрешает только
+receipt lookup. Fixture external state коммитится отдельно для crash/receipt-gap tests.
+Подтверждённый отказ допускает bounded retry; known receipt settles actual и остаток,
+unknown остаётся held, включая новый месяц и отзыв прав. Owner reconcile не требует
+повторного submit или включения writes. Protective SQL/lock/adapter/lease bounds
+не являются общим дедлайном аудита.
+
+Workspace cap/kill/settings используют один advisory lock перед job/outbox locks,
+scope и forced RLS сохраняются. Общий cap проверяет узкий definer helper без выдачи
+чужих project records. Live adapters, production vault, usage UI, delivery notices
+и scheduled paid jobs остаются профильным задачам T10/T12/T23+ и UI shell T04.
+
 ## 4. Pipelines
 ### 4.1 Crawl + audit
 Seed verified start URL/sitemap; safe DNS and redirect validation; fetch robots, sitemap indexes bounded; frontier dedupe by normalized URL, retain original. Extract status, content type, robots, canonical, hreflang, meta, headings, text hash, schema, links; HTML parse first. Select JS when rendered content materially absent; compare rendered/raw; no execution with privileged network. Save raw artifact hash/TTL and normalized snapshot. Build graph; deterministic rule registry with rule_id/version, required observations, result (pass/fail/unknown/not_applicable), evidence and test fixtures. Detect template duplicates using normalized content and similarity with manual review. Group by issue and affected URLs; compute priority per PRD. GSC overlay optional (explicit unknown if unavailable). PSI sampled by template; distinguish lab/field data, not imply site-wide CWV. Full is default; quick limits scope, not wall-clock runtime. Persist frontier, URL state, completed rule batches and checkpoints in PostgreSQL; process bounded batches with lease/heartbeat, recover unfinished work after worker restart, dedupe persisted outputs and paid operations. Finalize when frontier and rule batches are exhausted within agreed scope. Per-project URL/depth/byte/cost caps, per-request and per-batch timeouts, optional explicitly configured overall deadline (null by default for audits). On safety limit or unrecoverable missing coverage, stop enqueue and finalize partial with reasons and checkpoint; allow authorized continuation with revised limits and budget. Benchmark 500 and 5,000 URL fixtures per NFR-01; record duration, throughput, memory and coverage, no fixed total runtime threshold. Show elapsed time, stage and coverage; ETA only if estimable.

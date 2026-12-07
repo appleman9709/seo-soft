@@ -12,6 +12,7 @@ from starlette.responses import Response as StarletteResponse
 
 from seo_optimus_api.identity import router
 from seo_optimus_api.jobs import router as jobs_router
+from seo_optimus_api.usage import router as usage_router
 from seo_optimus_backend import APPLICATION_NAME
 from seo_optimus_backend.config import load_settings
 from seo_optimus_backend.health import (
@@ -22,6 +23,7 @@ from seo_optimus_backend.health import (
 )
 from seo_optimus_backend.identity.auth import TokenVerifier
 from seo_optimus_backend.identity.repository import AccessError
+from seo_optimus_backend.usage.gateway import Registry, local_registry
 
 
 def create_app(
@@ -30,11 +32,13 @@ def create_app(
     identity_engine: Engine | None = None,
     token_verifier: TokenVerifier | None = None,
     dev_auth_enabled: bool | None = None,
+    provider_registry: Registry | None = None,
 ) -> FastAPI:
     monitor = monitor or local_monitor()
     application = FastAPI(title=APPLICATION_NAME, version="0.0.0")
     application.state.identity_engine = identity_engine
     application.state.token_verifier = token_verifier
+    application.state.provider_registry = provider_registry or local_registry()
     application.state.dev_auth_enabled = (
         load_settings().dev_auth_enabled
         if dev_auth_enabled is None
@@ -42,6 +46,7 @@ def create_app(
     )
     application.include_router(router)
     application.include_router(jobs_router)
+    application.include_router(usage_router)
 
     def problem(request: Request, status: int, code: str) -> JSONResponse:
         headers = {"WWW-Authenticate": "Bearer"} if status == 401 else {}

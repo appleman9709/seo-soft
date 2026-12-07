@@ -1,0 +1,14 @@
+{
+  "mode": "synthetic",
+  "provider": "fixture",
+  "model": "fixture-check-v1",
+  "version": "synthetic-fixture-1",
+  "unit_price_usd": "0.010000",
+  "max_units": 100,
+  "max_in_flight": 2,
+  "min_interval_seconds": 0,
+  "timeout_seconds": 1.0,
+  "max_attempts": 3,
+  "max_reconcile_attempts": 3,
+  "quote_ttl_seconds": 600
+}

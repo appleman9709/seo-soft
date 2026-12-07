@@ -80,6 +80,37 @@ work, очистить lease, append finished event, закрыть outbox/disab
 ownership; production principal provisioning остается отдельным gate. Control secret
 private ignored runtime/control_password читает worker, не API. Downgrade требует review.
 
+## T03: фактические расходы (07.12.2026)
+
+[0004_usage](./infra/migrations/versions/0004_usage.py) добавляет workspace/project
+`operations_stopped=false` и шесть project-scoped таблиц с FORCE RLS:
+
+| Таблица | Назначение / уникальность |
+|---|---|
+| usage_quotes | request/hash/rate snapshot/expiry/UTC month; consumed_by job с composite FK |
+| usage_reservations | одна на job и quote; reserved/unknown/settled/released, reserved и nullable actual Numeric(18,6) |
+| usage_ledger | одна на job, unique(project,provider,receipt_key); mode/rate/model/units/observed cost |
+| provider_calls | durable prepared/unknown/rejected/settled; attempts, refresh-once, reconcile attempts; reference=job UUID |
+| provider_fixture_receipts | synthetic external state, отдельный commit для receipt-gap тестов; unique(project,client_reference) |
+| usage_notices | append-only 80/100%, dedupe(project,month,mode,scope,threshold) |
+
+Job/quote/project FK составные. Quote/reservation/ledger/notices ограничены synthetic
+mode. Ledger отражает текущий accounting outcome; job transitions — append-only
+events, budget edits — owner audit. DELETE app role не выдан. Старые миграции immutable.
+
+Workspace transaction advisory lock берётся до job/outbox/resource locks при
+reserve/settle/cancel/revoke/budget. Exposure = known actual текущего UTC месяца
++ все reserved/unknown holds любых месяцев. Settled cost относится к исходному
+месяцу reservation; отсутствие receipt/cost не становится нулём. Снижение cap ниже
+exposure запрещено. Kill влияет на submits; receipt lookup разрешён.
+
+SECURITY DEFINER `usage_workspace_check` агрегирует общий cap только для admission/
+threshold: editor обязан иметь доступ к scoped project, суммы/IDs других проектов
+не выдаются. `usage_workspace_totals` — только owner с matching workspace scope.
+Это узкие исключения RLS для общего cap и owner-агрегата; межпроектное чтение ledger
+не разрешается. Control `job_deny` под тем же lock освобождает только unsent/rejected
+holds; uncertain intent сохраняется. Fresh и upgrade с 0003 проверяются отдельно.
+
 ## 1. Соглашения
 UUID PK (`gen_random_uuid()`), `timestamptz` UTC, даты GSC — `date` в календаре провайдера. Money: `numeric(18,6)` USD, original currency/amount separately; counts `bigint`, position `numeric(10,4)`, URL/text UTF-8. JSONB для evidence, provider extensions и версионированных схем, не для основных связей. Все таблицы проекта включают `workspace_id`, `project_id`, `created_at`; изменяемые также `updated_at`. В таблицах ниже эти поля опущены. Обязательны NOT NULL кроме полей с `?`; `UQ` unique; `FK` foreign key. Для scoped FK использовать `(workspace_id,project_id,id)` с составным UQ, исключая cross-tenant references. Секреты — только `secret_ref`, не токены. Soft-delete на projects, физическое удаление по retention job. Immutable observations/versions не изменяются кроме статусов и retention.
 

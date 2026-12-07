@@ -17,7 +17,7 @@ from seo_optimus_backend.identity.repository import (
 )
 from seo_optimus_backend.identity.schemas import Permission
 from seo_optimus_backend.jobs.models import Outbox, Schedule
-from seo_optimus_backend.jobs.schemas import TERMINAL, CheckpointInput
+from seo_optimus_backend.jobs.schemas import TERMINAL, CheckpointInput, JobType
 from seo_optimus_backend.jobs.service import (
     bounded,
     checkpoint,
@@ -28,6 +28,8 @@ from seo_optimus_backend.jobs.service import (
     run_schedule,
 )
 from seo_optimus_backend.local import CONTROL_ROLE, LocalServices
+from seo_optimus_backend.usage.gateway import Registry, local_registry
+from seo_optimus_backend.usage.runtime import prepare, run
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +59,9 @@ def control_engine() -> Engine:
     )
 
 
-def execute(job_id: UUID, runtime: Engine, control: Engine) -> None:
+def execute(
+    job_id: UUID, runtime: Engine, control: Engine, registry: Registry | None = None
+) -> None:
     # The queue supplies only the job ID. Actor/project are loaded from SQL,
     # never from a Celery argument, tool payload or user-provided scope.
     with control.connect() as connection:
@@ -67,6 +71,7 @@ def execute(job_id: UUID, runtime: Engine, control: Engine) -> None:
     if pointer is None:
         return
     actor, project = pointer
+    registry = registry or local_registry()
     try:
         with worker_repository(
             runtime,
@@ -76,11 +81,18 @@ def execute(job_id: UUID, runtime: Engine, control: Engine) -> None:
             request_id=job_id,
         ) as repo:
             job = get_job(repo, project, job_id, edit=True)
-            token = claim(repo, job)
-            if token is None:
-                return
-            data = CheckpointInput.model_validate(job.payload)
-            processed = min(job.processed + data.batch_size, data.units)
+            provider = job.type == JobType.PROVIDER
+            lease = prepare(repo, job, registry) if provider else None
+            token = None if provider else claim(repo, job)
+            if not provider:
+                if token is None:
+                    return
+                data = CheckpointInput.model_validate(job.payload)
+                processed = min(job.processed + data.batch_size, data.units)
+        if provider:
+            if lease is not None:
+                run(runtime, actor, project, job_id, lease, registry)
+            return
         # Only deterministic synthetic counting is registered. No external side
         # effects or user content; future handlers must define safe checkpoints.
         with worker_repository(
@@ -91,6 +103,7 @@ def execute(job_id: UUID, runtime: Engine, control: Engine) -> None:
             request_id=job_id,
         ) as repo:
             job = get_job(repo, project, job_id, edit=True)
+            assert token is not None
             checkpoint(repo, job, token, processed)
     except AccessError:
         deny(control, "job", job_id)
@@ -105,12 +118,16 @@ def deny(control: Engine, kind: str, resource: UUID) -> None:
 
 def dispatch(repo: Repository, resource: UUID, publish: Callable[[UUID], None]) -> None:
     bounded(repo)
+    pointer = repo.session.get(Outbox, resource)
+    if pointer is None:
+        return
+    # Same lock order as revocation/cancel/reconciliation: workspace, job, outbox.
+    job = get_job(repo, pointer.project_id, pointer.job_id, edit=True)
     row = repo.session.scalar(
         select(Outbox).where(Outbox.id == resource).with_for_update(skip_locked=True)
     )
     if row is None or row.published_at is not None:
         return
-    job = get_job(repo, row.project_id, row.job_id, edit=True)
     row.attempts += 1
     if job.status not in TERMINAL:
         publish(job.id)

@@ -80,6 +80,18 @@ await test("mock auth requires an explicit local flag", () => {
   });
 });
 
+await test("synthetic provider flag is explicit and independent from paid integrations", () => {
+  fixture((root) => {
+    assert.equal(loadWebConfig(root, {}).mockProviderEnabled, false);
+    const config = loadWebConfig(root, { SEO_MOCK_PROVIDER_ENABLED: "true" });
+    assert.equal(config.mockProviderEnabled, true);
+    assert.equal(config.paidIntegrationsEnabled, false);
+    for (const value of ["1", "True", "", "synthetic-secret"]) {
+      assert.throws(() => loadWebConfig(root, { SEO_MOCK_PROVIDER_ENABLED: value }), ConfigurationError);
+    }
+  });
+});
+
 await test("symlinked env file fails closed", () => {
   fixture((root) => {
     writeFileSync(join(root, "source"), "SEO_API_PORT=18100");

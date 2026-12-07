@@ -1,13 +1,22 @@
 # SEO Optimus AI
 
+T03 добавляет provider gateway, quote/reservation/ledger, workspace/project caps,
+kill switches, typed retry и receipt reconciliation. Приёмка —
+[Plan 4.15](./Plan.md#415-t03--provider-gateway-и-контроль-расходов), контракты —
+[API T03](./API.md#t03-synthetic-provider-gateway-и-бюджеты-07122026).
+Единственный provider — synthetic fixture с тестовым тарифом; локальный запуск:
+`SEO_MOCK_PROVIDER_ENABLED=true make dev`, default false. Owner задаёт synthetic
+caps через budget API. Реальные платные интеграции/бюджет, production vault и CMS
+выключены. Unknown cost остаётся null/held.
+
 T02 добавляет durable PostgreSQL jobs/outbox/leases/events и interval schedules.
 Запуск: `make infra-up migrate`, затем `make dev`; worker одновременно запускает
-SQL dispatcher/reaper/scheduler. Единственный handler `system.checkpoint` — явно
+SQL dispatcher/reaper/scheduler. Handler `system.checkpoint` — явно
 synthetic local diagnostic, без provider calls. HTTP, input, cancel/retry/SSE/poll —
 [API T02](./API.md#t02-реализованные-jobs-и-schedules-07122026). После остановки worker
 состояние/checkpoints остаются в SQL, просроченный lease восстанавливается при запуске.
 Control password создается отдельно private и не передается API. Нет автоматического
-повтора unknown external outcome. Production supervisors/paid gateway/UI shell — далее.
+повтора unknown external outcome. Production supervisors/live adapters/UI shell — далее.
 
 T01 добавляет локальные auth/tenant boundaries, CRUD и выбор проекта;
 текущая приемка — в [Plan.md](./Plan.md#413-t01--auth-и-tenant-boundaries).
