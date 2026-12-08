@@ -84,3 +84,17 @@ reads, ошибки/empty states. Admin forms скрыты для non-owner; API
 T01 не отображает SEO-метрики до появления наблюдаемых данных.
 
 Figma/design assets optional, implementation by shadcn tokens. E2E at 1440, 768, 375 widths: onboarding, full audit with partial/resume, issue-to-task, GSC reconnect, keyword edit, quote/cancel, draft/approval conflict, rank unknown, radar partial, kill switch; no horizontal overflow outside tables, no broken deep links. Axe checks automated and manual keyboard/screen reader review of core flows; no critical accessibility violations. Screens backed by real APIs or explicit mock mode. Match all PRD data states; loading skeleton not numeric placeholder. UX copy RU and EN in locale files, no hardcoded translation keys in pages.
+
+T04 реализует общий shell, tokens/light/dark, RU/EN, responsive navigation,
+канонические overview/settings/jobs, bounded status filter/table/cursor и native
+modal jobs drawer. Overview честно показывает not-configured, settings читает
+сохранённые данные; управление ведёт к существующим T01 forms. Market/date,
+SEO modules и notifications скрыты до появления соответствующих источников.
+Job details показывают synthetic label, partial/error/cancel, progress/elapsed,
+nullable ETA и reserved/held/actual/unknown раздельно, суммы без float rounding.
+Панель обновляет SQL snapshot и finite SSE cursor, при обрыве использует poll;
+stale сохраняет явно помеченные данные, 401/403/404 очищает их. Проектная смена
+размонтирует прежнюю панель и abort-ит её запросы. Отмена не повторяется
+автоматически при неизвестном ответе. Drawer имеет native modal focus trap,
+Escape и возврат фокуса. Таблица скроллится отдельно от страницы.
+Автоматический axe не заменяет полную ручную WCAG/assistive-technology проверку.

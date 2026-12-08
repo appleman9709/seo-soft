@@ -1,5 +1,14 @@
 # SEO Optimus AI
 
+T04 добавляет RU/EN shell с темами и responsive navigation. После `make dev`
+войдите через `/login`, выберите проект в `/workspaces` и откройте «Обзор проекта».
+Routes `/projects/:id/overview|jobs|settings` показывают реальные настройки и
+явно synthetic diagnostics текущего API; SEO-метрики ещё не подключены.
+Jobs: status/cursor/deep links, drawer, SSE/poll reconnect, partial/stale/forbidden,
+progress/nullable ETA/cost и cancel по роли. Незапущенные модули скрыты.
+Контракт и ограничения — [API T04](./API.md#t04--browser-shell-08122026),
+приёмка — [Plan 4.16](./Plan.md#416-t04--ui-shell).
+
 T03 добавляет provider gateway, quote/reservation/ledger, workspace/project caps,
 kill switches, typed retry и receipt reconciliation. Приёмка —
 [Plan 4.15](./Plan.md#415-t03--provider-gateway-и-контроль-расходов), контракты —

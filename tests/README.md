@@ -145,3 +145,13 @@ symlink и запрет overwrite). Итог: **74 unit, 46 Node**, локаль
 4 security/1 load, строгие checks/build/drift — passed. Единственный skip пройден
 локально отдельным явным флагом. Логи/команды/errors/final evidence —
 [Plan.md](../Plan.md#412-завершение-шага-9--github-ci).
+
+T04: [shell e2e](./e2e/shell.spec.ts) использует собственные synthetic
+workspace/projects и real local API/worker; cleanup удаляет только свои данные.
+Покрывает 1440/768/375, light/dark axe, RU/EN, persistent filter, partial/unknown
+ETA, project switch, native dialog keyboard trap/Escape/focus return, SSE replay
+cursor/poll fallback, stale vs forbidden clearing, cancel/Origin/foreign scope.
+Outage interception явно synthetic; SEO/provider data не подменяются live-данными.
+[Node boundaries](../apps/web/src/lib/jobs.test.ts) проверяют DTO scope/schema,
+nullable money, monotonic events, allowlisted routes и locale parity.
+Tenant integration дополнена current permission read/role/revocation checks.

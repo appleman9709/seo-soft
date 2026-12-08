@@ -33,6 +33,7 @@ from seo_optimus_backend.identity.repository import (
     local_engine,
 )
 from seo_optimus_backend.identity.schemas import (
+    PERMISSIONS,
     DevLogin,
     DomainInput,
     DomainOut,
@@ -44,9 +45,11 @@ from seo_optimus_backend.identity.schemas import (
     Page,
     Permission,
     Problem,
+    ProjectAccess,
     ProjectAssignment,
     ProjectInput,
     ProjectOut,
+    Role,
     Token,
     WorkspaceInput,
     WorkspaceOut,
@@ -310,6 +313,26 @@ def project(project_id: UUID, repo: Repo, response: Response) -> ProjectOut:
     row = repo.project(project_id)
     response.headers["ETag"] = f'"{row.version}"'
     return ProjectOut.model_validate(row, from_attributes=True)
+
+
+@router.get(
+    "/projects/{project_id}/access",
+    response_model=ProjectAccess,
+    operation_id="getProjectAccess",
+)
+def project_access(project_id: UUID, repo: Repo) -> ProjectAccess:
+    project = repo.project(project_id)
+    member = repo.session.scalar(
+        select(Membership).where(
+            Membership.workspace_id == project.workspace_id,
+            Membership.user_id == repo.actor,
+            Membership.status == "active",
+        )
+    )
+    if member is None:
+        raise AccessError()
+    role = Role(member.role)
+    return ProjectAccess(role=role, permissions=sorted(PERMISSIONS[role]))
 
 
 @router.patch(

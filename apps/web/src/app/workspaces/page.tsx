@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { identityClient, sessionCookie } from "../../lib/identity";
 import { copy, language } from "../../lib/identity-copy";
+import { Shell } from "../../components/shell";
 import { createProject, createWorkspace, logout, addDomain, verifyDomain } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -30,8 +31,7 @@ export default async function Workspaces({ searchParams }: { searchParams: Promi
   const domainResult = project ? await client.GET("/api/v1/projects/{project_id}/domains", { params: { path: { project_id: project.id } }, signal: AbortSignal.timeout(5000) }).catch(() => undefined) : undefined;
   const marketResult = project ? await client.GET("/api/v1/projects/{project_id}/markets", { params: { path: { project_id: project.id } }, signal: AbortSignal.timeout(5000) }).catch(() => undefined) : undefined;
   const hidden = <><input type="hidden" name="lang" value={lang} /><input type="hidden" name="workspace" value={workspace?.id ?? ""} /><input type="hidden" name="project" value={project?.id ?? ""} /></>;
-  return <main lang={lang}>
-    <a href={`/workspaces?${new URLSearchParams({ lang: lang === "ru" ? "en" : "ru", workspace: workspace?.id ?? "", project: project?.id ?? "" }).toString()}`}>{lang === "ru" ? "English" : "Русский"}</a>
+  return <Shell lang={lang} languageHref={`/workspaces?${new URLSearchParams({ lang: lang === "ru" ? "en" : "ru", workspace: workspace?.id ?? "", project: project?.id ?? "" }).toString()}`}>
     <h1>{t.title}</h1><p>{t.mock}</p><form action={logout}><button>{t.logout}</button></form>
     {params.error || (params.workspace && !workspace) || (selected && !project) || (workspace && !projectResult?.data) ? <p role="alert">{t.error}</p> : null}
     {result.data.items.length ? <form action="/workspaces"><input type="hidden" name="lang" value={lang} /><label>{t.workspace}<select name="workspace" defaultValue={workspace?.id}>{workspaceOptions.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label><button>{t.select}</button></form> : <p>{t.emptyWorkspace}</p>}
@@ -42,10 +42,10 @@ export default async function Workspaces({ searchParams }: { searchParams: Promi
       {projectResult?.data?.next_cursor ? <a href={`/workspaces?${new URLSearchParams({ lang, workspace: workspace.id, project_cursor: projectResult.data.next_cursor }).toString()}`}>{t.next}</a> : null}
       {owner ? <section><h2>{t.createProject}</h2><form action={createProject}>{hidden}<label>{t.name}<input name="name" required maxLength={120} /></label><label>{t.url}<input type="url" name="url" placeholder="https://example.com" required /></label><label>{t.locale}<input name="locale" defaultValue="ru-KZ" required /></label><label>{t.timezone}<input name="timezone" defaultValue={workspace.timezone} required /></label><button>{t.createProject}</button></form></section> : null}
     </> : null}
-    {project ? <section aria-label={t.settings}><h2>{project.name}</h2><p>{t.source}</p><dl><div><dt>URL</dt><dd>{project.primary_url}</dd></div><div><dt>{t.locale}</dt><dd>{project.default_locale}</dd></div><div><dt>{t.timezone}</dt><dd>{project.timezone}</dd></div><div><dt>{t.budget}</dt><dd>{project.monthly_budget_usd}</dd></div></dl>
+    {project ? <section aria-label={t.settings}><h2>{project.name}</h2><a href={`/projects/${project.id}/overview?lang=${lang}`}>{lang === "ru" ? "Обзор проекта" : "Project overview"}</a><p>{t.source}</p><dl><div><dt>URL</dt><dd>{project.primary_url}</dd></div><div><dt>{t.locale}</dt><dd>{project.default_locale}</dd></div><div><dt>{t.timezone}</dt><dd>{project.timezone}</dd></div><div><dt>{t.budget}</dt><dd>{project.monthly_budget_usd}</dd></div></dl>
       <h3>{t.domains}</h3>{domainResult?.data ? <ul>{domainResult.data.items.map((row) => <li key={row.id}><strong>{row.hostname}</strong> · {row.verified_at ? t.verified : t.unverified}{owner && row.scope === "owned" ? <><p>{t.proof}: _seo-optimus.{row.hostname}</p><code>seo-optimus-verification={row.verification_token}</code><form action={verifyDomain}>{hidden}<input type="hidden" name="domain" value={row.id} /><button>{t.verify}</button></form></> : null}</li>)}</ul> : <p role="alert">{t.unavailable}</p>}
       {owner ? <form action={addDomain}>{hidden}<label>{t.hostname}<input name="hostname" required /></label><label>{t.scope}<select name="scope"><option value="owned">{t.owned}</option><option value="competitor">{t.competitor}</option></select></label><button>{t.addDomain}</button></form> : null}
       <h3>{t.markets}</h3>{marketResult?.data ? <ul>{marketResult.data.items.map((row) => <li key={row.id}>{row.engine} · {row.country} · {row.location_code} · {row.language} · {row.device}</li>)}</ul> : <p role="alert">{t.unavailable}</p>}
     </section> : null}
-  </main>;
+  </Shell>;
 }

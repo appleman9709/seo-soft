@@ -1,6 +1,6 @@
 # Backlog разработки SEO Optimus AI
 
-Версия 1.1 | Обновление 07.12.2026: T00/T01/T02/T03 DONE (local acceptance и remote CI PASS), T04–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
+Версия 1.1 | Обновление 08.12.2026: T00/T01/T02/T03 DONE, T04 IN_PROGRESS, T05–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
 
 ## R0 — Foundation
 | ID | Задача / размер | Depends | Deliverable и acceptance |
@@ -91,6 +91,24 @@
   false; live rates/models/API и production vault отсутствуют. CMS и платный
   бюджет выключены. UI shell — T04; реальные adapters — профильные T10/T12/T23+.
 - **Next dependency:** T04 (TODO); следующие задачи не начаты.
+
+### Статус T04 — 08.12.2026
+
+- **Status:** IN_PROGRESS, Codex. UI shell, scoped jobs UI и accessibility;
+  ход реализации, проверки и ошибки — [Plan 4.16](./Plan.md#416-t04--ui-shell).
+- **Local evidence:** `make check` PASS (123 Python unit / 54 Node / 4 security /
+  1 load, strict checks/build/drift), 46 integration / 0 skipped (56.62 s,
+  recreate/migrations/roles/revocation), 12 Chromium e2e (46.6 s) и
+  LOCAL_APPS_STOPPED. RU/EN, themes/axe/keyboard, 1440/768/375, project switch,
+  cursor/deep link, SSE replay/poll/stale/401/404, cancel/Origin PASS. Remote CI pending.
+- **Scope:** web shell/copy/tokens/project pages/jobs panel/BFF/preference cookie,
+  current project permission API + generated client, bounded guards, Node/tenant/
+  e2e tests, pinned axe dev dependency/lock и согласованные API/ARCHITECTURE/
+  SECURITY/DESIGN/README/test docs. DB schema/runtime deps не менялись.
+- **Limitations:** synthetic diagnostic jobs only; настоящие SEO modules/market/
+  date/notifications скрыты. Full audit/quote/issue/resume UI — T09+, production
+  auth/TLS/общая security baseline — staging/T05; axe не полная WCAG certification.
+- **Next dependency:** T05 после полной приёмки T04; не начат.
 
 ## R1 — MVP analytics
 | ID | Задача / размер | Depends | Deliverable и acceptance |

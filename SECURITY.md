@@ -120,3 +120,14 @@ Workspace helpers не раскрывают editor суммы/IDs других �
 
 ## 7. Retention / response / deployment
 Retention defaults DATABASE.md; configurable for legal requirements, user deletion and backups expiry, documented legal holds. Data export owner/authorized viewer scoped and signed. Incident process: disable affected credentials/writes, preserve redacted logs, assess tenant exposure, notify owner per obligations, rotate, fix and verify. Daily encrypted backups; restore test quarterly and before major migrations. Dev/staging/prod separate credentials and data; CI dependency/SAST/secret scans, lockfiles, SBOM optional, image scan; protected branches and review. No production deployment with unaddressed critical/high findings. Access review quarterly. CSP/frame restrictions, CORS explicit origins, security headers, input limits and rate limiting. Security test suite required each release. Documentation: OWASP ASVS and SSRF guidance https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html ; Google Search policies https://developers.google.com/search/docs/essentials/spam-policies .
+
+T04: [browser jobs BFF](./apps/web/src/app/api/projects/) использует только
+allowlisted generated client paths и configured loopback, проверяет URL query
+и Origin для cancel; Bearer остаётся в server-only request middleware из T01.
+Browser получает только typed job/project DTO без credentials. Responses no-store,
+upstream errors sanitised. Read/cancel reauthorize через scoped repository/RLS;
+UI permission snapshot не даёт прав. Auth/forbidden/not-found очищают показанные
+job data; смена project abort-ит старые запросы. SSE/poll разделяют monotonic
+cursor, payload другого job/schema отклоняется. Тема хранится отдельной HttpOnly
+Strict cookie; localStorage не используется. Production TLS/session hardening,
+общие security headers и rate limits остаются staging/T05 gates.
