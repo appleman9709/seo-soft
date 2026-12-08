@@ -1,6 +1,6 @@
 # План реализации SEO Optimus AI
 
-Обновлено: 08.12.2026. T00/T01/T02/T03 DONE. T04 IN_PROGRESS: UI shell, текущие проверки и ограничения — 4.16. Следующий после приёмки ID — T05.
+Обновлено: 08.12.2026. T00/T01/T02/T03/T04 DONE. T04: UI shell, local acceptance и remote CI PASS; проверки, ошибки и ограничения — 4.16. Следующий ID — T05 (не начат).
 
 ## 1. Основание и текущее состояние
 
@@ -17,7 +17,7 @@
 - Ошибки `python3`, `make`, `git` и `xcode-select` внутри песочницы не подтвердили отсутствие Developer Tools на компьютере. Вне песочницы эти инструменты работают; переустановка Developer Tools не потребовалась.
 - История Git не проверялась: локальный каталог Git отсутствует, инициализация в шагах 1–3 не проводилась.
 
-Завершены шаги 1–9 раздела 4.1. История T00 — 4.3–4.12; T01 — 4.13; T02 — 4.14; текущая реализация и приёмка T03 — 4.15. Статусы и evidence — в [TASKS.md](./TASKS.md).
+Завершены шаги 1–9 раздела 4.1. История T00 — 4.3–4.12; T01 — 4.13; T02 — 4.14; T03 — 4.15; текущая реализация и приёмка T04 — 4.16. Статусы и evidence — в [TASKS.md](./TASKS.md).
 
 ## 2. Цель и границы поставки
 
@@ -1072,7 +1072,8 @@ Production/CMS/live API не подключались. Следующий ID —
 
 ### 4.16. T04 — UI shell
 
-**Status:** IN_PROGRESS, Codex, 08.12.2026. Зависимости T01/T02 закрыты.
+**Status:** DONE, Codex, начало / завершение 08.12.2026. Local acceptance и
+оба jobs remote CI PASS. Зависимости T01/T02 закрыты; T05 не начат.
 
 План среза: общий responsive shell с RU/EN и светлой/тёмной темой;
 canonical project overview/settings/jobs, scoped permission read contract;
@@ -1116,7 +1117,19 @@ DB schema не менялась. Runtime deps не добавлены; pinned de
   Pagination 50/2 rows и direct detail вне первой страницы, 401 clearing и
   collapsed 64px sidebar также PASS. Первые 11 scenarios — 34.4 s PASS.
 - Визуально просмотрены desktop/mobile dark screenshots; overflow нет.
-  Editor diagnostics: No errors found. Remote CI ещё не запускался.
+  Editor diagnostics: No errors found. Credential scan всех 32 изменённых
+  source files PASS; diff whitespace check PASS.
+
+Remote acceptance: [draft PR #27](https://github.com/appleman9709/seo-soft/pull/27),
+ветка `codex/t04-ui-shell`, base `codex/t03-provider-gateway-cost` (PR #26),
+code SHA [d93ac0463b0c7f2a771e7ef67cf21a3c9dae6574](https://github.com/appleman9709/seo-soft/commit/d93ac0463b0c7f2a771e7ef67cf21a3c9dae6574).
+[CI run 47991004535](https://github.com/appleman9709/seo-soft/actions/runs/47991004535):
+`checks` (147222951961) и `local-stack` (147223542119) completed/success.
+Ubuntu: locked setup, 123 unit / 54 Node / 4 security / 1 load, strict checks,
+OpenAPI drift/build; MIGRATION_OK, **45 integration passed / 1 explicit recreate
+skip, 57.52 s**, **12 Chromium e2e, 50.9 s**, LOCAL_APPS_STOPPED и service cleanup
+PASS. Единственный skip закрыт local recreate 46/0. Блокеров приёмки нет;
+после code acceptance закрывающий commit меняет только Plan/TASKS.
 
 Исправленные ошибки: Python import ordering; TS parameter property запрещён
 `erasableSyntaxOnly` (заменён явным полем); lint учитывает меняющийся async abort
@@ -1241,7 +1254,7 @@ quote UI и прочие будущие SEO flows относятся к T09+. T0
 
 После каждого Txx обновлять шаблон статуса в [TASKS.md](./TASKS.md): status, owner, даты, acceptance evidence, измененные файлы, ограничения и следующая зависимость. При незакрытой обязательной приемке задача остается IN_PROGRESS или BLOCKED с объяснением; готовность отдельных частей не равна DONE.
 
-**T00/T01/T02/T03 — DONE. T04 — IN_PROGRESS, 08.12.2026.**
+**T00/T01/T02/T03/T04 — DONE, 08.12.2026.**
 Реализация, проверки, исправленные ошибки и ограничения T04 — 4.16.
-Следующий после приёмки ID — **T05**, не начат. Production/live providers/CMS
-не подключались; merge/deploy не выполнялись.
+Следующий ID — **T05**, не начат. Production/live providers/CMS
+не подключались; PR #27 draft, merge/deploy не выполнялись.
