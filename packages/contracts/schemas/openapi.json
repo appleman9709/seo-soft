@@ -1207,6 +1207,16 @@
         "title": "Page[WorkspaceOut]",
         "type": "object"
       },
+      "Permission": {
+        "enum": [
+          "read",
+          "edit",
+          "approve",
+          "admin"
+        ],
+        "title": "Permission",
+        "type": "string"
+      },
       "Problem": {
         "additionalProperties": false,
         "properties": {
@@ -1294,6 +1304,27 @@
           "elapsed_seconds"
         ],
         "title": "Progress",
+        "type": "object"
+      },
+      "ProjectAccess": {
+        "additionalProperties": false,
+        "properties": {
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "required": [
+          "role",
+          "permissions"
+        ],
+        "title": "ProjectAccess",
         "type": "object"
       },
       "ProjectAssignment": {
@@ -2453,6 +2484,101 @@
           }
         ],
         "summary": "Update Project"
+      }
+    },
+    "/api/v1/projects/{project_id}/access": {
+      "get": {
+        "operationId": "getProjectAccess",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectAccess"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Project Access"
       }
     },
     "/api/v1/projects/{project_id}/budget": {

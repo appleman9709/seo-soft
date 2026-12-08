@@ -180,6 +180,13 @@ def test_api_tenant_membership_revocation_roles_and_worker(
         )
         assert p.status_code == 201, p.text
         pid = p.json()["id"]
+        access_path = f"/api/v1/projects/{pid}/access"
+        assert client.get(access_path).status_code == 401
+        assert client.get(access_path, headers=owner).json() == {
+            "role": "owner",
+            "permissions": ["admin", "approve", "edit", "read"],
+        }
+        assert client.get(access_path, headers=other).status_code == 404
         foreign = client.post(
             "/api/v1/workspaces", headers=other, json=WORKSPACE
         ).json()["id"]
@@ -211,6 +218,10 @@ def test_api_tenant_membership_revocation_roles_and_worker(
             == 204
         )
         assert client.get(f"/api/v1/projects/{pid}", headers=other).status_code == 200
+        assert client.get(access_path, headers=other).json() == {
+            "role": "viewer",
+            "permissions": ["read"],
+        }
         assert (
             client.delete(
                 f"/api/v1/projects/{pid}/members/{colleague}", headers=owner
@@ -257,6 +268,10 @@ def test_api_tenant_membership_revocation_roles_and_worker(
                 ):
                     pytest.fail("Role must not gain extra permission")
             assert error.value.status == 403
+            access = client.get(access_path, headers=other).json()
+            assert access["role"] == role
+            assert str(permission) not in access["permissions"]
+            assert "read" in access["permissions"]
         with worker_repository(
             identity_engine,
             actor_id=UUID(me),
@@ -274,6 +289,7 @@ def test_api_tenant_membership_revocation_roles_and_worker(
             == 200
         )
         assert client.get(f"/api/v1/projects/{pid}", headers=other).status_code == 404
+        assert client.get(access_path, headers=other).status_code == 404
         with pytest.raises(AccessError):
             with worker_repository(
                 identity_engine,

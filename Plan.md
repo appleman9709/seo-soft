@@ -1,6 +1,6 @@
 # План реализации SEO Optimus AI
 
-Обновлено: 07.12.2026. T00/T01/T02/T03 DONE. T03: synthetic provider gateway и accounting, полная local acceptance и remote CI PASS; см. 4.15. Следующий ID — T04 (не начат).
+Обновлено: 08.12.2026. T00/T01/T02/T03/T04 DONE. T04: UI shell, local acceptance и remote CI PASS; проверки, ошибки и ограничения — 4.16. Следующий ID — T05 (не начат).
 
 ## 1. Основание и текущее состояние
 
@@ -17,7 +17,7 @@
 - Ошибки `python3`, `make`, `git` и `xcode-select` внутри песочницы не подтвердили отсутствие Developer Tools на компьютере. Вне песочницы эти инструменты работают; переустановка Developer Tools не потребовалась.
 - История Git не проверялась: локальный каталог Git отсутствует, инициализация в шагах 1–3 не проводилась.
 
-Завершены шаги 1–9 раздела 4.1. История T00 — 4.3–4.12; T01 — 4.13; T02 — 4.14; текущая реализация и приёмка T03 — 4.15. Статусы и evidence — в [TASKS.md](./TASKS.md).
+Завершены шаги 1–9 раздела 4.1. История T00 — 4.3–4.12; T01 — 4.13; T02 — 4.14; T03 — 4.15; текущая реализация и приёмка T04 — 4.16. Статусы и evidence — в [TASKS.md](./TASKS.md).
 
 ## 2. Цель и границы поставки
 
@@ -1070,6 +1070,88 @@ Schedules остаются checkpoint-only; paid schedule policy — T23+. Пр�
 до достоверной сверки: отсутствие provider record не разрешает повторную отправку.
 Production/CMS/live API не подключались. Следующий ID — T04 (TODO).
 
+### 4.16. T04 — UI shell
+
+**Status:** DONE, Codex, начало / завершение 08.12.2026. Local acceptance и
+оба jobs remote CI PASS. Зависимости T01/T02 закрыты; T05 не начат.
+
+План среза: общий responsive shell с RU/EN и светлой/тёмной темой;
+canonical project overview/settings/jobs, scoped permission read contract;
+typed browser BFF для bounded jobs/events/cancel, таблица/фильтры/drawer,
+SSE replay с poll fallback и восстановлением; проверки tenant/CSRF,
+keyboard/axe, размеров 1440/768/375, regression suites и CI.
+Незавершённые SEO-модули скрыты; данные только из текущего API, synthetic
+diagnostics помечены. Live API/CMS/платные вызовы не запускаются.
+
+Реализация: [shell](./apps/web/src/components/shell.tsx),
+[jobs panel](./apps/web/src/components/jobs-panel.tsx),
+[project pages](./apps/web/src/app/projects/),
+[tokens](./apps/web/src/app/globals.css), RU/EN [copy](./apps/web/src/lib/shell-copy.ts),
+[DTO/event guards](./apps/web/src/lib/jobs.ts), [route allowlist](./apps/web/src/lib/jobs-route.ts),
+[BFF](./apps/web/src/app/api/projects/) и [theme cookie](./apps/web/src/app/api/preferences/route.ts).
+Sidebar 240/64 с mobile navigation, доступный modal drawer/Tab/Escape/focus return,
+bounded 50-row status/cursor table, deep-linked details, abort при смене проекта,
+SQL snapshot + finite SSE/Last-Event-ID + poll fallback/reconnect. Stale сохраняет
+помеченные данные, auth/forbidden/not-found их очищает. Exact decimal strings,
+unknown cost/ETA не превращаются в ноль. Отмена выполняется однократно с server
+permission/Origin recheck, автоматического повтора неизвестного ответа нет.
+
+Контракт [access API](./apps/api/src/seo_optimus_api/identity.py) возвращает
+текущие permission set после scope/RLS; OpenAPI/client регенерированы.
+DB schema не менялась. Runtime deps не добавлены; pinned dev-only
+`@axe-core/playwright 4.14.1` установлен для обязательного automated axe gate,
+версия сверена npm, способ использования — [официальная документация Playwright](https://playwright.dev/docs/accessibility-testing).
+
+Проверки на текущем срезе:
+
+- `make check` PASS: Ruff/format, mypy 65 files, typed ESLint/strict TS,
+  **123 Python unit + 54 Node (4 contracts / 50 web)**, 4 bootstrap security,
+  1 deterministic bootstrap load, OpenAPI drift и production build.
+- `RUN_LOCAL_INFRA_RECREATE=1 make test-integration`: **46 passed, 0 skipped,
+  56.62 s**. Fresh/previous migration/readback, roles/revocation/RLS, real worker
+  recovery/accounting и сохранение volumes пройдены. Новый access contract
+  проверен для owner/viewer/editor/approver, foreign/unauth/revoked.
+- Итоговый `make test-e2e`: **12 passed, 46.6 s + LOCAL_APPS_STOPPED**;
+  1440/768/375, RU/EN, обе темы, axe (0 violations в проверенных состояниях),
+  keyboard drawer, project switch, SSE cursor/poll, stale/404 и cancel/CSRF.
+  Pagination 50/2 rows и direct detail вне первой страницы, 401 clearing и
+  collapsed 64px sidebar также PASS. Первые 11 scenarios — 34.4 s PASS.
+- Визуально просмотрены desktop/mobile dark screenshots; overflow нет.
+  Editor diagnostics: No errors found. Credential scan всех 32 изменённых
+  source files PASS; diff whitespace check PASS.
+
+Remote acceptance: [draft PR #27](https://github.com/appleman9709/seo-soft/pull/27),
+ветка `codex/t04-ui-shell`, base `codex/t03-provider-gateway-cost` (PR #26),
+code SHA [d93ac0463b0c7f2a771e7ef67cf21a3c9dae6574](https://github.com/appleman9709/seo-soft/commit/d93ac0463b0c7f2a771e7ef67cf21a3c9dae6574).
+[CI run 47991004535](https://github.com/appleman9709/seo-soft/actions/runs/47991004535):
+`checks` (147222951961) и `local-stack` (147223542119) completed/success.
+Ubuntu: locked setup, 123 unit / 54 Node / 4 security / 1 load, strict checks,
+OpenAPI drift/build; MIGRATION_OK, **45 integration passed / 1 explicit recreate
+skip, 57.52 s**, **12 Chromium e2e, 50.9 s**, LOCAL_APPS_STOPPED и service cleanup
+PASS. Единственный skip закрыт local recreate 46/0. Блокеров приёмки нет;
+после code acceptance закрывающий commit меняет только Plan/TASKS.
+
+Исправленные ошибки: Python import ordering; TS parameter property запрещён
+`erasableSyntaxOnly` (заменён явным полем); lint учитывает меняющийся async abort
+через функцию; неправильная глубина relative import BFF исправлена до build.
+Первый e2e: 6 old PASS / 5 new FAIL. Реальный focus-cycle defect drawer исправлен
+явным Tab/Shift+Tab wrap; тестовые alert locators ограничены main, чтобы исключить
+Next route announcer; повтор 11/11 PASS. Расширенный pagination fixture сначала
+получил 429 на реальном MAX_PENDING=20 (11 PASS / 1 FAIL); исправлен ожиданием
+terminal jobs между партиями по 10, квота не ослаблена; итог 12/12 PASS.
+Состояние обновлений списка отдельно
+помечено как polling, без ложного SSE indicator. Песочница снова даёт git
+xcode-select error; штатная проверка вне песочницы успешна, переустановка не нужна.
+
+Ограничения: только реализованные overview/settings/jobs, management через T01
+forms; market/date/notifications/SEO navigation скрыты до соответствующих задач.
+Project dropdown bounded + current deep link, полный selector с cursor в
+workspaces. Locale UI отделён от content locale; timestamps в техническом job
+view — явный UTC. Local HTTP cookies Secure=false, production auth/TLS и общая
+security/observability baseline остаются staging/T05. Axe и keyboard проверки
+не являются полной сертификацией WCAG/VoiceOver. Audit/issue/resume, provider
+quote UI и прочие будущие SEO flows относятся к T09+. T05 не начат.
+
 ## 5. Этапы реализации и условия перехода
 
 Оценки взяты из [ROADMAP.md](./ROADMAP.md): для одного опытного разработчика с Codex, без календарных обязательств. Последовательный диапазон — 17–31 неделя; уточнять после T00 и первых измерений. Возможность независимых ветвей ниже описывает зависимости, а не поручение запускать несколько агентов.
@@ -1172,7 +1254,7 @@ Production/CMS/live API не подключались. Следующий ID —
 
 После каждого Txx обновлять шаблон статуса в [TASKS.md](./TASKS.md): status, owner, даты, acceptance evidence, измененные файлы, ограничения и следующая зависимость. При незакрытой обязательной приемке задача остается IN_PROGRESS или BLOCKED с объяснением; готовность отдельных частей не равна DONE.
 
-**T00/T01/T02/T03 — DONE, 07.12.2026.** Реализация, проверки, исправленные
-ошибки и ограничения T03 — 4.15. Следующий ID — **T04**, не начат.
-Production/live providers/CMS не подключались; PR #26 остаётся draft,
-merge/deploy не выполнялись.
+**T00/T01/T02/T03/T04 — DONE, 08.12.2026.**
+Реализация, проверки, исправленные ошибки и ограничения T04 — 4.16.
+Следующий ID — **T05**, не начат. Production/live providers/CMS
+не подключались; PR #27 draft, merge/deploy не выполнялись.

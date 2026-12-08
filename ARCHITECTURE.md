@@ -223,3 +223,13 @@ Redis использует private tmpfs ACL copy до официального 
 тот же RPC key из отдельного private env-файла; cap_drop ALL/read-only сохранены.
 Исходные credentials не ротируются; source/target/env validation и негативные cases
 проверены. T00 DONE; [evidence](./Plan.md#412-завершение-шага-9--github-ci).
+
+T04: Next server pages читают project/access и bounded project choices через
+существующий operational client. [Shell](./apps/web/src/components/shell.tsx)
+и [jobs panel](./apps/web/src/components/jobs-panel.tsx) — client islands без
+Bearer/secret props. Browser обращается к same-origin allowlisted BFF;
+finite SSE и poll освобождают SQL connection между обновлениями, UI читает
+snapshot как источник истины, отменяет запросы при unmount/project switch.
+Root theme берётся из HttpOnly preference cookie, locale отделён от content locale.
+Новых production services/DB migrations/runtime dependencies нет; axe — pinned
+dev-only dependency для T04 accessibility gate.

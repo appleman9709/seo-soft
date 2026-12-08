@@ -39,6 +39,11 @@ PERMISSIONS: dict[Role, frozenset[Permission]] = {
 }
 
 
+class ProjectAccess(Wire):
+    role: Role
+    permissions: list[Permission]
+
+
 def hostname(value: str) -> str:
     try:
         value = value.rstrip(".").encode("idna").decode("ascii").lower()

@@ -313,3 +313,26 @@ GSC API does not guarantee complete query rows. Google guide documents top-row l
 
 ## 5. API tests
 Generate OpenAPI and TS SDK in CI, validate schema drift. Contract fixtures for provider success/empty/partial/429/401/timeout/malformed/unknown receipt. Tests: idempotency same/different body, cross-tenant, cursor stability, invalid filter, budget concurrency, SSE reconnect, cancellation, approval expiry/stale hash, publish conflict/readback/rollback, export sanitization. Live smoke tests explicitly gated by environment and small budget; no external paid calls in default CI.
+
+### T04 — browser shell (08.12.2026)
+
+`GET /api/v1/projects/{project_id}/access` возвращает текущие `role` и
+`permissions` после обычных membership/project assignment/RLS проверок.
+READ достаточно; чужой/отозванный scope — 404, без сессии — 401.
+Это данные для UI, каждая последующая операция повторно авторизуется сервером.
+Изменений DB schema нет.
+
+Same-origin Next BFF `/api/projects/:id/jobs` допускает только GET list,
+GET `/:job`, GET `/:job/events` (finite SSE), GET `/:job/events/poll` и
+POST `/:job/cancel`. UUID/status/cursor/after валидируются, page size = 50;
+нет generic proxy, enqueue/retry/provider writes. Cookie переводится в Bearer
+только на сервере, upstream error body/headers не пересылаются. Все ответы
+no-store; события сохраняют seq, Last-Event-ID и повторную авторизацию.
+POST требует точный configured loopback Origin; backend снова проверяет EDIT.
+`POST /api/preferences` принимает только `{theme: light|dark}` с тем же Origin
+и сохраняет HttpOnly/SameSite=Strict preference cookie (local HTTP Secure=false).
+
+Canonical UI: `/projects/:id/overview|jobs|settings?lang=ru|en`; jobs query
+`status`, `cursor`, `job` не содержит credentials. При смене проекта job/cursor
+сбрасываются. Выбор проекта ограничен первой страницей плюс текущий deep link;
+полный cursor selector доступен через `/workspaces`.

@@ -1,6 +1,6 @@
 # Backlog разработки SEO Optimus AI
 
-Версия 1.1 | Обновление 07.12.2026: T00/T01/T02/T03 DONE (local acceptance и remote CI PASS), T04–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
+Версия 1.1 | Обновление 08.12.2026: T00/T01/T02/T03/T04 DONE (local acceptance и remote CI PASS), T05–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
 
 ## R0 — Foundation
 | ID | Задача / размер | Depends | Deliverable и acceptance |
@@ -90,7 +90,33 @@
 - **Limitations:** единственный явно synthetic fixture provider, флаг default
   false; live rates/models/API и production vault отсутствуют. CMS и платный
   бюджет выключены. UI shell — T04; реальные adapters — профильные T10/T12/T23+.
-- **Next dependency:** T04 (TODO); следующие задачи не начаты.
+- **Next dependency:** T04 завершён; текущий следующий ID — T05 (TODO).
+
+### Статус T04 — 08.12.2026
+
+- **Status:** DONE, Codex; начало / завершение 08.12.2026. UI shell, scoped jobs UI и accessibility;
+  ход реализации, проверки и ошибки — [Plan 4.16](./Plan.md#416-t04--ui-shell).
+- **Local evidence:** `make check` PASS (123 Python unit / 54 Node / 4 security /
+  1 load, strict checks/build/drift), 46 integration / 0 skipped (56.62 s,
+  recreate/migrations/roles/revocation), 12 Chromium e2e (46.6 s) и
+  LOCAL_APPS_STOPPED. RU/EN, themes/axe/keyboard, 1440/768/375, project switch,
+  cursor/deep link, SSE replay/poll/stale/401/404, cancel/Origin PASS.
+- **Remote evidence:** [draft PR #27](https://github.com/appleman9709/seo-soft/pull/27),
+  base T03, code SHA d93ac0463b0c7f2a771e7ef67cf21a3c9dae6574;
+  [CI 47991004535](https://github.com/appleman9709/seo-soft/actions/runs/47991004535)
+  checks/local-stack SUCCESS. Ubuntu: 123 unit / 54 Node / 4 security / 1 load,
+  strict checks/build/drift; 45 integration + 1 explicit recreate skip (локально
+  46/0), 57.52 s; 12 e2e (50.9 s), LOCAL_APPS_STOPPED и cleanup PASS.
+  Блокеров приёмки нет. Закрывающий commit меняет только Plan/TASKS;
+  merge/deploy не выполнялись.
+- **Scope:** web shell/copy/tokens/project pages/jobs panel/BFF/preference cookie,
+  current project permission API + generated client, bounded guards, Node/tenant/
+  e2e tests, pinned axe dev dependency/lock и согласованные API/ARCHITECTURE/
+  SECURITY/DESIGN/README/test docs. DB schema/runtime deps не менялись.
+- **Limitations:** synthetic diagnostic jobs only; настоящие SEO modules/market/
+  date/notifications скрыты. Full audit/quote/issue/resume UI — T09+, production
+  auth/TLS/общая security baseline — staging/T05; axe не полная WCAG certification.
+- **Next dependency:** T05 (TODO), не начат.
 
 ## R1 — MVP analytics
 | ID | Задача / размер | Depends | Deliverable и acceptance |
