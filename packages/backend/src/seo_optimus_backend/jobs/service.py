@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import func, select, text
 
+from seo_optimus_backend.crawl.schemas import CrawlInput
 from seo_optimus_backend.identity.repository import AccessError, Repository
 from seo_optimus_backend.identity.schemas import Permission
 from seo_optimus_backend.jobs.models import Job, JobEvent, JobStep, Outbox, Schedule
@@ -149,7 +150,7 @@ def submit(
         id=uuid4(),
         workspace_id=project.workspace_id,
         project_id=project_id,
-        type=data.type,
+        type=JobType(data.type),
         status=JobStatus.QUEUED,
         payload=payload,
         requested_by=repo.actor,
@@ -166,12 +167,20 @@ def submit(
         if registry is None:
             raise AccessError("PROVIDER_DISABLED", 409)
         reserve(repo, job, data.quote_id, data.request, registry)
+    if isinstance(data, CrawlInput):
+        from seo_optimus_backend.crawl.service import initialize
+
+        initialize(repo, job, data)
     repo.session.add(
         JobStep(
             workspace_id=project.workspace_id,
             project_id=project_id,
             job_id=job.id,
-            step_key="provider" if isinstance(data, ProviderJobInput) else "checkpoint",
+            step_key="provider"
+            if isinstance(data, ProviderJobInput)
+            else "crawl"
+            if isinstance(data, CrawlInput)
+            else "checkpoint",
             status=JobStatus.QUEUED,
             input_hash=digest,
         )
@@ -189,15 +198,22 @@ def snapshot(job: Job, repo: Repository | None = None) -> JobOut:
     end = job.finished_at or datetime.now(UTC)
     elapsed = max(0.0, (end - (job.started_at or job.created_at)).total_seconds())
     return JobOut(
+        synthetic=data.synthetic,
         cost=cost(repo, job) if repo and isinstance(data, ProviderJobInput) else None,
         id=job.id,
         project_id=job.project_id,
-        type=data.type,
+        type=JobType(data.type),
         status=JobStatus(job.status),
         progress=Progress(
-            stage="provider" if isinstance(data, ProviderJobInput) else "checkpoint",
+            stage="provider"
+            if isinstance(data, ProviderJobInput)
+            else "crawl"
+            if isinstance(data, CrawlInput)
+            else "checkpoint",
             processed=job.processed,
-            discovered=data.units,
+            discovered=int((job.result_ref or {}).get("discovered", 0))
+            if isinstance(data, CrawlInput)
+            else data.units,
             elapsed_seconds=elapsed,
         ),
         cancel_requested=job.cancel_requested,
@@ -255,10 +271,15 @@ def claim(repo: Repository, job: Job) -> UUID | None:
         finish(repo, job, JobStatus.CANCELED)
         return None
     if job.deadline_at is not None and job.deadline_at <= now:
-        finish(repo, job, JobStatus.PARTIAL, "JOB_DEADLINE")
+        finish(
+            repo,
+            job,
+            JobStatus.PARTIAL,
+            "CRAWL_DEADLINE" if job.type == JobType.CRAWL else "JOB_DEADLINE",
+        )
         return None
-    data = CheckpointInput.model_validate(job.payload)
-    if data.type.value != job.type:
+    data = job_input.validate_python(job.payload)
+    if str(data.type) != job.type:
         finish(repo, job, JobStatus.FAILED, "JOB_PAYLOAD_INVALID")
         return None
     token = uuid4()

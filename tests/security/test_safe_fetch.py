@@ -176,6 +176,17 @@ def test_bounded_real_http_and_rebinding(local_fixture: ThreadingHTTPServer) -> 
     )
     assert result.body == b"synthetic-public-body" and result.url.endswith("/ok")
     assert resolver.call_count == 2
+    resolver.reset_mock()
+    single = fetch(
+        "http://example.com/redirect",
+        policy,
+        resolver=resolver,
+        connector=connector,
+        follow_redirects=False,
+    )
+    assert single.status == 302 and single.url.endswith("/redirect")
+    assert dict(single.headers)["location"] == "/ok"
+    assert resolver.call_count == 1
     resolver.side_effect = [("8.8.8.8",), ("127.0.0.1",)]
     with pytest.raises(FetchError, match="FETCH_ADDRESS_BLOCKED"):
         fetch(

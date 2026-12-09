@@ -3,12 +3,14 @@
 from alembic import context
 from sqlalchemy import Connection
 
+from seo_optimus_backend.crawl import models as crawl_models
 from seo_optimus_backend.identity.models import Base
 from seo_optimus_backend.jobs import models as jobs_models
 from seo_optimus_backend.usage import models as usage_models
 
 assert jobs_models.Job.metadata is Base.metadata
 assert usage_models.Quote.metadata is Base.metadata
+assert crawl_models.Run.metadata is Base.metadata
 
 config = context.config
 target_metadata = Base.metadata

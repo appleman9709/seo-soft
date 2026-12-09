@@ -356,3 +356,32 @@ project context. Signed object GET после membership/role/metadata recheck,
 TTL <=300 s и остатка retention; link — bearer capability до expiry, не логировать.
 DB/object reference persistence и robots/frontier orchestration добавит T06;
 браузерный JS adapter не зарегистрирован до изолированного egress в T07.
+
+### T06 — HTML crawler
+
+Typed crawl.html добавлен в /p/jobs и POST /p/crawls:
+{source:public|synthetic,mode:full|quick,limits?,deadline_at?,resumed_from_id?},
+schema_version1, forbid unknown fields. URL/host/project scope не аргументы.
+Сервер выбирает seed/allowlist. Public до consent T13 возвращает 409
+CRAWL_LIVE_DISABLED; synthetic — закрытый fixture без DNS/socket.
+Editor/owner, UUID Idempotency-Key, 202 + Location на job. Cancel/SSE/poll — job API;
+generic retry возвращает CRAWL_RESUME_REQUIRED.
+
+Limits: max_urls default5000/max50000, max_depth20/max100, max_bytes64MiB/max512MiB,
+max_documents100/max1000; quick effective max_urls=min(config,500), deadline=null.
+Body<=2MiB. Hard frontier cap50000: partial с omitted; continuation с потерянным
+frontier блокируется CRAWL_FRONTIER_EXHAUSTED до review policy.
+
+READ: GET /p/crawls[/{id}], GET /p/crawls/{id}/frontier и /snapshots.
+UUID cursor default50/max200. Report: source/synthetic/mode/status/resumed_from_id,
+discovered/fetched/blocked/failed/deferred/pending/omitted, bytes_received,
+nullable coverage, limits/error_code. Coverage только обнаруженного eligible scope,
+не всего неизвестного сайта. Snapshots: fetched_at/status_code/content_type/raw,
+observations/raw_artifact_id; HTML не рендерится.
+
+POST /p/crawls/{id}/resume: E, Idempotency-Key, {limits,deadline_at?} → новый job/run;
+partial/failed/canceled only, limits не уменьшаются, source/mode/project сохраняются.
+Завершённые observations/raw refs наследуются, pending продолжаются, исходный отчёт
+immutable. Unknown PUT только readback. POST /p/crawls/{id}/artifacts/{artifact_id}/link:
+READ recheck + ready checksum ref, signed attachment <=300s; foreign404,
+missing/expired raw503. Audit rules/issues/UX — T08/T09.

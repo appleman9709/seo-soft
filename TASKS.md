@@ -1,6 +1,6 @@
 # Backlog разработки SEO Optimus AI
 
-Версия 1.1 | Обновление 09.12.2026: T00–T05 DONE, T06–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
+Версия 1.1 | Обновление 09.12.2026: T00–T05 DONE, T06 IN_PROGRESS, T07–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
 
 ## R0 — Foundation
 | ID | Задача / размер | Depends | Deliverable и acceptance |
@@ -148,6 +148,33 @@
   artifact workflow/retention и production backup/KMS/RPO/RTO/collector/alerts,
   full future approval/AI/JS security gates — соответствующие T06+/T35 tasks.
 - **Next dependency:** T06 (TODO), не начат; обязательная приёмка T05 закрыта.
+
+### Статус T06 — 09.12.2026
+
+- **Status:** IN_PROGRESS, Codex; зависимости T02/T05 DONE.
+- **Plan:** [Plan 4.18](./Plan.md#418-t06--html-crawler): durable HTML crawler,
+  robots/sitemap/normalization/observations/raw refs/graph, recovery/continuation,
+  scope/RLS and throttle; fixture-only admission before authorized pilot.
+- **Acceptance:** typed API/job + generated client; robots/sitemap/normalization,
+  durable frontier/raw intents/snapshots/edges; bounded single-hop fetch с общим
+  host slot, fenced recovery/cancel/new-run continuation; исходный отчёт immutable.
+- **Evidence:** `make openapi check` PASS (151 Python unit, 4 contracts, 51 web,
+  57 security, 1 load; lint/types/secret scan/drift/build); `make test-integration`
+  54 passed, 1 skipped (отдельный opt-in container recreation); все 7 новых crawler
+  tests PASS, fresh + previous0004→0005 + metadata drift PASS. `make test-e2e`
+  14 passed + LOCAL_APPS_STOPPED; OSV/npm audit — 0 advisory; editor errors — 0.
+  Exact-head GitHub CI pending, поэтому статус пока IN_PROGRESS.
+- **Files:** [crawl](./packages/backend/src/seo_optimus_backend/crawl/),
+  [API](./apps/api/src/seo_optimus_api/crawl.py), [migration](./infra/migrations/versions/0005_crawl.py),
+  jobs/runtime, generated contracts, job label/parser, unit/security/integration
+  fixtures; API/ARCHITECTURE/DATABASE/SECURITY/README/Plan согласованы.
+- **Errors/fixes:** lint floating promise, duplicate test module и mypy enum/
+  optional kwargs исправлены; deferred robots loop/unknown PUT continuation/
+  oversized URL truncation/explicit missing sitemap закрыты. Текущих local failures нет.
+- **Limits:** source synthetic only до consent/load policy T13; public transport
+  закрыт на admission; JS/PSI/rules/audit UI и 500/5000 benchmarks не заявляются.
+  Production retention/provisioning остаются gate T35. Live/paid/CMS не запускались.
+- **Next dependency:** T07 после полной приёмки T06, не начат.
 
 ## R1 — MVP analytics
 | ID | Задача / размер | Depends | Deliverable и acceptance |

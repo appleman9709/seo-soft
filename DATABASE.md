@@ -236,3 +236,27 @@ server workspace/project namespace, stored S3 metadata сверяется с ref
 Dev pg_dump/pg_restore упражняется только на synthetic UUID DBs с сохранением
 owners/grants/RLS, jobs/idempotency и private object readback. Production backup
 principal/key custody и полный lifecycle/retention gate остаются перед production.
+
+## T06 — durable HTML crawl
+
+[0005_crawl](./infra/migrations/versions/0005_crawl.py) — forward migration после0004.
+Шесть tenant tables с FORCE RLS/composite scope FK/migrate owner/app READ-EDIT:
+crawl_runs, crawl_frontier, crawl_artifacts, pages, page_snapshots, link_edges.
+Run id=job id, same-project resumed_from; pages UQ(project,url_hash) + URL collision
+check; frontier UQ(run,kind,url_hash), typed kind/state/depth/attempts/available_at.
+Snapshots UQ(run,page), edges fingerprint(run,source,target,anchor,placement,rel)
++occurrences; app UPDATE snapshots/edges запрещён. JobStatus — общий domain enum.
+
+Artifact UQ(frontier,attempt), ObjectRef JSON, prepared→sending→ready, HTTP metadata
+и temporary bytea<=2MiB. Ref/body durable до PUT; sending после crash — readback
+того же identity/checksum. Ready очищает SQL body. Неизвестный результат остаётся
+partial с ref, без автоматического PUT. Raw identities сохраняются и при retries/
+robots refresh. Continuation наследует same-project immutable observations/refs.
+TTL ref30d; production deletion/pending-body retention — lifecycle gate T35.
+
+crawl_host_slots — FORCE RLS, без tenant/content data и app/control/backup SELECT.
+Local operator-owned definer crawl_host_slot принимает authorized frontier +
+active job lease, выводит hostname из saved URL, атомарно даёт slot/wait timestamp.
+Это узкое исключение для общего host rate/concurrency, не tenant retrieval.
+Lease15s покрывает bounded DNS+single-hop HTTP; stale token не освобождает новый slot.
+Production definer provisioning остаётся отдельным gate.

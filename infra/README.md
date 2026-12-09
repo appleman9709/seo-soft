@@ -148,3 +148,7 @@ rotation/retention/alert delivery и проверка key custody. `make test-in
 включает encrypted disposable SQL/object restore; local Garage conditional PUT,
 private signed GET/anonymous deny и readback проверяются реально. Production
 backup/RPO/RTO/HA и изолированный browser egress этими fixtures не подтверждаются.
+
+T06: новая forward revision0005_crawl, metadata/RLS/host slot. Существующие DDL
+snapshots/credentials/volumes не меняются. Применение локально: make migrate.
+Production provisioning и operator-owned definer role остаются отдельным gate.

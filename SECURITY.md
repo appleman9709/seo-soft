@@ -188,3 +188,22 @@ Runtime не получает operator/backup keys; production DB/foreign object
 KMS/key custody, alert delivery и полноразмерный restore — до production/T35.
 Full CMS/approval/AI/JS security acceptance остаётся задачам реализуемых функций;
 в текущем baseline publish/arbitrary fetch routes и CMS job types отсутствуют.
+
+## T06 — crawler boundary
+
+Registry source определяется сервером; public admission закрыт до crawl consent/
+нагрузки T13, synthetic не открывает DNS/socket. Transport T05 single-hop:
+follow_redirects=false, каждый page redirect проверяет robots/scope/host slot заново.
+Robots redirects до5 сохраняют original authority и exact host/SSRF/HTTPS policy;
+out-of-scope fail closed. 5xx/network/неполный robots блокируют target requests;
+401/403 не используются для обхода доступа. Cache<=24h, без login/cookie обхода.
+
+HTMLParser ничего не исполняет; JSON-LD/injection остаются данными. UTF8/XML DTD/
+entities/body/depth/node/link guards, недоступная extraction/лимит → partial.
+Raw refs project-scoped, signed attachment после reauthorization/checksum, не inline
+HTML/LLM input. Worker rechecks scope, stale lease не коммитит результат, uncertain
+S3 intent только readback. Global host slot/RLS exception описан в DATABASE.
+Production retention, isolated JS и последующие AI/CMS gates остаются отдельными.
+
+Нормальный CI не ослабляется. OpenAPI/client генерируются локально; временный
+резервный contract-export workflow удалён до публикации и не запускался.
