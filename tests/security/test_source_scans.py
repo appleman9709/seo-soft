@@ -1,5 +1,12 @@
+from pathlib import Path
+
+import pytest
+from scripts import init_local_infra
 from scripts.audit_dependencies import python_queries
-from scripts.scan_secrets import findings
+from scripts.configure_local import ROOT, configure_environment
+from scripts.scan_secrets import findings, local_credentials
+
+from seo_optimus_backend.config import ConfigurationError
 
 
 def test_scan_redacts_findings_and_detects_known_credentials() -> None:
@@ -20,3 +27,29 @@ def test_dependency_queries_contain_only_locked_public_package_metadata() -> Non
         assert isinstance(row["version"], str)
         assert isinstance(row["package"], dict)
         assert row["package"]["ecosystem"] == "PyPI"
+
+
+def test_fresh_setup_scan_before_runtime_credentials_exist(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / ".env.example").write_bytes((ROOT / ".env.example").read_bytes())
+    configure_environment(tmp_path)
+    monkeypatch.setattr(init_local_infra, "DIRECTORY", tmp_path / ".data/compose")
+    init_local_infra.main()
+    values = local_credentials(tmp_path)
+    assert len(values) == 5  # Compose DB, Redis, RPC and two S3 credentials.
+    assert not (tmp_path / ".data/runtime").exists()
+    assert findings(b"source=" + values[0], values) == ["LOCAL_CREDENTIAL"]
+    runtime = tmp_path / ".data/runtime"
+    runtime.mkdir(mode=0o700)
+    credential = runtime / "auth_key"
+    credential.write_text("a" * 64)
+    credential.chmod(0o600)
+    assert len(local_credentials(tmp_path)) == 6
+    credential.write_text("invalid-synthetic-value")
+    with pytest.raises(ConfigurationError):
+        local_credentials(tmp_path)
+    credential.unlink()
+    credential.symlink_to(tmp_path / "missing-synthetic-target")
+    with pytest.raises(ConfigurationError):
+        local_credentials(tmp_path)

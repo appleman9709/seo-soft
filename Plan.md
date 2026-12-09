@@ -1196,7 +1196,7 @@ local/CI gates и итоговый evidence. JS crawling и production deploymen
   transport Problem responses (400/403/408/413/414/500). Контракты согласованы в
   API/DATABASE/SECURITY/ARCHITECTURE и README/test/infra/scripts docs.
 
-Проверки: итоговый `make check` PASS: **123 Python unit, 54 Node, 53 security,
+Проверки: `make check` PASS: **123 Python unit, 54 Node, 53 security,
 1 load**, Ruff/format, mypy75, typed ESLint/strict TS, production build,
 OpenAPI/client drift и SECRET_SCAN_OK. Включены IPv6/bypass/context regressions.
 `make audit-dependencies`
@@ -1204,7 +1204,10 @@ PASS: Python advisory IDs=[], все Node severity counts=0 (workspace/codegen).
 `RUN_LOCAL_INFRA_RECREATE=1 make test-integration`: **47 passed, 0 skipped,
 56.82s**; `make test-e2e`: **14 passed, 48.6s + LOCAL_APPS_STOPPED**, включая
 1440/768/375/theme/axe/project/reconnect и CSP/CSRF/XSS/body bounds.
-Editor diagnostics: No errors found, diff whitespace PASS. Remote CI ещё не запущен.
+Editor diagnostics: No errors found, diff whitespace PASS. Draft [PR #28](https://github.com/appleman9709/seo-soft/pull/28),
+base T04; первый CI [run 48238172150](https://github.com/appleman9709/seo-soft/actions/runs/48238172150)
+обнаружил несовместимость secret scan с setup до миграции (см. ошибку 10).
+После исправления добавлен regression test; повторный gate/CI ожидается.
 
 Ошибки и решения:
 
@@ -1239,6 +1242,14 @@ Editor diagnostics: No errors found, diff whitespace PASS. Remote CI ещё не
    codegen lockfile нет; docs исправлены, покрытие не сужалось.
 9. Новые transport errors явно внесены в OpenAPI и generated client, хотя новых
    business endpoints нет; DB schema остаётся без изменений.
+10. Первый Ubuntu CI остановился на SECRET_SCAN_UNAVAILABLE: `make setup` создаёт
+    Compose credentials, runtime role/auth credentials появляются только после
+    миграции. Scanner ошибочно требовал их уже на checks job. Теперь сканируются
+    все существующие известные credentials (включая Garage RPC); каждый найденный
+    файл проходит прежнюю private/symlink/format validation. Отсутствие ещё не
+    созданных runtime файлов допустимо; malformed/insecure файлы не игнорируются.
+    Regression воспроизводит fresh setup, появление runtime key, malformed и
+    dangling symlink. Проверка остаётся mandatory/fail-closed.
 
 Официальные источники сверены: [OWASP SSRF](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html),
 [OTel instrumentation](https://opentelemetry.io/docs/languages/python/instrumentation/),

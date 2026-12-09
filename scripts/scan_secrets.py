@@ -31,6 +31,39 @@ def findings(data: bytes, known: tuple[bytes, ...] = ()) -> list[str]:
     return result
 
 
+def local_credentials(root: Path) -> tuple[bytes, ...]:
+    """Scan credentials that exist at this setup phase; validate each private file.
+
+    `make setup` creates Compose credentials. Runtime role/auth credentials are
+    created later by migration; their absence before that step is expected.
+    Existing malformed, insecure or symlinked files still fail closed.
+    """
+    paths = (
+        ("runtime/app_password", "app_password"),
+        ("runtime/control_password", "control_password"),
+        ("runtime/auth_key", "auth_key"),
+        ("runtime/postgres_password", "postgres_password"),
+        ("compose/redis_password", "redis_password"),
+        ("compose/postgres_password", "operator_password_for_setup"),
+    )
+    settings: LocalServices | None = None
+    values: list[bytes] = []
+    for relative, method in paths:
+        path = root / ".data" / relative
+        if path.exists() or path.is_symlink():
+            settings = settings or LocalServices(root)
+            values.append(getattr(settings, method)().encode())
+    rpc = root / ".data/compose/garage_rpc_secret"
+    if rpc.exists() or rpc.is_symlink():
+        settings = settings or LocalServices(root)
+        values.append(settings._password("compose/garage_rpc_secret").encode())
+    garage = root / ".data/compose/garage.env"
+    if garage.exists() or garage.is_symlink():
+        settings = settings or LocalServices(root)
+        values.extend(value.encode() for value in settings.storage_credentials())
+    return tuple(values)
+
+
 def scan(root: Path = ROOT) -> list[dict[str, object]]:
     paths = (
         subprocess.check_output(
@@ -40,21 +73,7 @@ def scan(root: Path = ROOT) -> list[dict[str, object]]:
         .decode()
         .split("\0")
     )
-    known: tuple[bytes, ...] = ()
-    if (root / ".data/compose/garage.env").exists():
-        settings = LocalServices(root)
-        known = tuple(
-            value.encode()
-            for value in (
-                settings.app_password(),
-                settings.control_password(),
-                settings.auth_key(),
-                settings.postgres_password(),
-                settings.redis_password(),
-                settings.operator_password_for_setup(),
-                *settings.storage_credentials(),
-            )
-        )
+    known = local_credentials(root)
     issues: list[dict[str, object]] = []
     for name in sorted(set(filter(None, paths))):
         path = root / name

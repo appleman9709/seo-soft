@@ -130,10 +130,12 @@
 - **Local evidence:** `make check` PASS (123 unit / 54 Node / 53 security /
   1 load, lint/types/build/drift/secret scan), 47 integration / 0 skipped
   with recreate (56.82s), 14 Chromium e2e (48.6s), LOCAL_APPS_STOPPED;
-  audit advisory IDs=[] / all Node severity counts=0. Remote CI pending.
+  audit advisory IDs=[] / all Node severity counts=0. Первый Ubuntu CI выявил
+  scanner/setup ordering issue; исправление и regression проходят повторный gate.
 - **Fixed:** SDK/FastAPI warning compatibility, ContextVar sync yield/reset,
   export stream/type issues; cross-spawn/minimatch critical/high/low advisories;
-  Docker context in backup fixture; corrected CSP attack probe, no weakened CSP.
+  Docker context in backup fixture; corrected CSP attack probe, no weakened CSP;
+  scan existing private credentials before migration without requiring future runtime files.
 - **Limitations:** local-only baseline; JS/live/paid/CMS не включены. Durable
   artifact workflow/retention и production backup/KMS/RPO/RTO/collector/alerts,
   full future approval/AI/JS security gates — соответствующие T06+/T35 tasks.
