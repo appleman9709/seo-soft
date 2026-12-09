@@ -122,7 +122,7 @@ def test_transaction_failure_rolls_back_and_retry_recovers(database: str) -> Non
         command.upgrade(config, "head")
         assert (
             MigrationContext.configure(connection).get_current_revision()
-            == "0004_usage"
+            == "0005_crawl"
         )
 
 
@@ -143,7 +143,7 @@ def test_unknown_revision_fails_closed(database: str) -> None:
     with migration_connection(settings, database) as connection:
         assert (
             MigrationContext.configure(connection).get_current_revision()
-            == "0004_usage"
+            == "0005_crawl"
         )
 
 
@@ -180,6 +180,29 @@ def test_usage_upgrade_preserves_previous_job(database: str) -> None:
             {"id": reference},
         ).one()
         assert budget == 3 and stopped is False
+        command.check(config)
+
+
+def test_crawl_upgrade_from_previous_preserves_usage_schema(database: str) -> None:
+    with migration_connection(LocalServices(ROOT), database) as connection:
+        config = migration_config(ROOT)
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0004_usage")
+        old_tables = set(inspect(connection).get_table_names())
+        assert "usage_reservations" in old_tables and "crawl_runs" not in old_tables
+        connection.exec_driver_sql(
+            "CREATE TABLE synthetic_crawl_preserved (value integer)"
+        )
+        connection.exec_driver_sql("INSERT INTO synthetic_crawl_preserved VALUES (42)")
+        command.upgrade(config, "head")
+        assert old_tables <= set(inspect(connection).get_table_names())
+        assert (
+            connection.exec_driver_sql(
+                "SELECT value FROM synthetic_crawl_preserved"
+            ).scalar_one()
+            == 42
+        )
+        connection.exec_driver_sql("DROP TABLE synthetic_crawl_preserved")
         command.check(config)
 
 

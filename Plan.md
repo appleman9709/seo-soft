@@ -1,6 +1,6 @@
 # План реализации SEO Optimus AI
 
-Обновлено: 09.12.2026. T00–T05 DONE. Security/observability baseline T05: реализация, проверки и ошибки — 4.17. Следующий ID — T06, не начат.
+Обновлено: 09.12.2026. T00–T06 DONE. HTML crawler: реализация, проверки и ошибки — 4.18. Следующий T07, не начат.
 
 ## 1. Основание и текущее состояние
 
@@ -1279,6 +1279,66 @@ ObjectRef durable persistence/retention workflows — профильные T06/T
 history/произвольную энтропию. Credentials/volumes сохранены, merge/deploy нет.
 Незакрытых блокеров обязательной приёмки T05 нет. T06 не начат.
 
+### 4.18. T06 — HTML crawler
+
+**Status:** DONE, Codex, 09.12.2026. Base T05 `0aa114e`; исходный checkout был чистым.
+План: typed crawl job/API и новая миграция с forced RLS; durable frontier,
+нормализация, RFC9309 robots и bounded sitemap index; извлечение HTML observations/
+ссылок, private raw refs до S3 IO; lease-fenced batch/recovery/cancel/continuation,
+per-host throttle; негативные fixtures, migration/integration/security/client/CI.
+Full без общего deadline; защитные лимиты дают partial. Только закрытый synthetic
+fixture включён до разрешённого пилота T13; public transport есть, live admission
+закрыт. JS/PSI/rules/UI аудита — T07/T08/T09. ADR A08 уточняется: используем pinned
+transport T05 + stdlib parser вместо нового Scrapy HTTP stack.
+Подготовлены [backend](./packages/backend/src/seo_optimus_backend/crawl/),
+[API](./apps/api/src/seo_optimus_api/crawl.py), [миграция](./infra/migrations/versions/0005_crawl.py),
+unit/security/integration fixtures, browser job type/label. Нормальный CI не ослаблен.
+Контракт public admission остаётся выключенным; protected transport testable отдельно.
+
+Проверки: локальные Python/Git запускаются через штатное разрешение sandbox.
+OpenAPI/client сгенерированы локально; резервный contract-export workflow удалён
+до публикации, не запускался. `make check` PASS: Ruff/ESLint/mypy/TS, 151 Python
+unit, 4 contracts + 51 web tests, 57 security, 1 deterministic load, secret scan,
+OpenAPI drift и production build. Editor diagnostics: No errors. Сверка текущих
+локальных credentials с исходниками PASS, значения не выводились.
+`make test-integration` PASS: 54 passed, 1 skipped (отдельный opt-in container
+recreation; Docker/volumes в этом срезе не менялись). Все 7 crawler tests пройдены:
+полный fixture, лимит/новое continuation, crash-after-PUT, unknown PUT без повторной
+записи, throttle между проектами, RLS/FK/viewer/revocation и robots redirects.
+Fresh/0004→0005 upgrade/metadata drift пройдены. `make test-e2e`: 14 passed,
+LOCAL_APPS_STOPPED. `make audit-dependencies`: OSV/npm без advisory (все severity=0).
+GitHub CI на code SHA [`39c1c4d`](https://github.com/appleman9709/seo-soft/commit/39c1c4d6e26af178691a3eb52718e61f0e5aa742):
+[run 48338342507](https://github.com/appleman9709/seo-soft/actions/runs/48338342507),
+`checks` / `local-stack` SUCCESS. По logs: те же 151 unit + 4 contracts + 51 web +
+57 security + 1 load; integration 54 passed/1 opt-in skipped (110.12s), E2E
+14 passed (52.7s), LOCAL_APPS_STOPPED и runner cleanup SUCCESS. Dependency audit
+0 advisory; обязательная приёмка T06 закрыта. Итоговая запись статуса публикуется
+отдельным documentation commit; CI итогового HEAD доступен в PR.
+
+[Draft PR #29](https://github.com/appleman9709/seo-soft/pull/29),
+`codex/t06-html-crawler` → `codex/t05-security-observability` (#28), 42 файла.
+Публикуются только исходники; текущие 9 local credentials сверены со всеми
+publishable files без вывода значений. Live/paid/CMS, merge и deploy не выполнялись.
+
+Ошибки/решения: исправлены Ruff imports/format/long lines, floating promise в TS
+тесте, одинаковые имена unit/integration модулей и mypy ошибки enum/optional/kwargs;
+закрыт цикл ожидания при deferred robots;
+pending raw intent наследуется и для robots, новые runs не повторяют unknown PUT.
+Matching robots использует literal segment scan без regex backtracking; XML DTD/
+entities и JSON NaN отклоняются. Oversized href/Location не превращаются в другой
+target усечением; объявленный отсутствующий sitemap не считается optional success.
+Негативные сценарии дополнены cross-project RLS/composite FK, viewer/revocation и
+общим host throttle между проектами.
+Ограничения: public/live admission выключен до согласованного сайта/нагрузки T13;
+JS/PSI, audit rules и UI аудита — T07/T08/T09. Benchmark 500/5000 URL — gate T13,
+не заявлен результатом маленького fixture. Hard frontier cap с потерянным discovery
+не допускает resume без policy review. Production retention/definer provisioning —
+T35. Новых runtime зависимостей нет; ADR A08 и API/DB/security согласованы.
+Источники: [RFC9309](https://www.rfc-editor.org/rfc/rfc9309.html),
+[Sitemap protocol](https://www.sitemaps.org/protocol.html),
+[HTMLParser](https://docs.python.org/3/library/html.parser.html),
+[XML security](https://docs.python.org/3/library/xml.html#xml-security).
+
 ## 5. Этапы реализации и условия перехода
 
 Оценки взяты из [ROADMAP.md](./ROADMAP.md): для одного опытного разработчика с Codex, без календарных обязательств. Последовательный диапазон — 17–31 неделя; уточнять после T00 и первых измерений. Возможность независимых ветвей ниже описывает зависимости, а не поручение запускать несколько агентов.
@@ -1381,7 +1441,7 @@ history/произвольную энтропию. Credentials/volumes сохр�
 
 После каждого Txx обновлять шаблон статуса в [TASKS.md](./TASKS.md): status, owner, даты, acceptance evidence, измененные файлы, ограничения и следующая зависимость. При незакрытой обязательной приемке задача остается IN_PROGRESS или BLOCKED с объяснением; готовность отдельных частей не равна DONE.
 
-**T00–T05 — DONE, 09.12.2026.**
-Реализация, проверки, ошибки и ограничения T05 — 4.17. Следующий
-ID — **T06**, не начат. Production/live providers/CMS не подключались;
+**T00–T06 — DONE, 09.12.2026.**
+Реализация, проверки, ошибки и ограничения T06 — 4.18. Следующий
+ID — **T07**, не начат. Production/live providers/CMS не подключались;
 merge/deploy не выполнялись.

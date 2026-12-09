@@ -172,6 +172,7 @@ class Fetched:
     status: int
     content_type: str
     body: bytes
+    headers: tuple[tuple[str, str], ...] = ()
 
 
 Resolver = Callable[[str], tuple[str, ...]]
@@ -184,6 +185,7 @@ def fetch(
     *,
     resolver: Resolver = resolve_public,
     connector: Connector = PinnedConnection,
+    follow_redirects: bool = True,
 ) -> Fetched:
     """Internal adapter; policy comes from authorized registry, never LLM args."""
     for hop in range(policy.redirects + 1):
@@ -218,7 +220,7 @@ def fetch(
                 },
             )
             response = connection.getresponse()
-            if response.status in (301, 302, 303, 307, 308):
+            if follow_redirects and response.status in (301, 302, 303, 307, 308):
                 location = response.getheader("Location")
                 if not location or hop == policy.redirects:
                     raise FetchError("FETCH_REDIRECT_LIMIT")
@@ -243,11 +245,18 @@ def fetch(
                 raise FetchError("FETCH_TIMEOUT")
             if len(body) > policy.max_bytes:
                 raise FetchError("FETCH_BYTE_LIMIT")
+            if len(response.getheader("Location", "")) > 8192:
+                raise FetchError("FETCH_REDIRECT_BLOCKED")
             return Fetched(
                 url,
                 response.status,
                 response.getheader("Content-Type", "application/octet-stream")[:128],
                 body,
+                tuple(
+                    (name, value[:8192])
+                    for name in ("location", "x-robots-tag", "retry-after")
+                    if (value := response.getheader(name)) is not None
+                ),
             )
         except (OSError, http.client.HTTPException):
             raise FetchError("FETCH_UNAVAILABLE") from None

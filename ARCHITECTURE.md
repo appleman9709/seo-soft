@@ -12,7 +12,7 @@
 | A05 | Responses API + typed tools; Agents SDK optional | Не делать отдельный LLM-вызов на каждую страницу; оркестрация deterministic |
 | A06 | DataForSEO первый SERP/keyword provider, адаптеры | Исключить lock-in и прямой массовый скрейп поисковика |
 | A07 | Explicit change set + approval + outbox | Контроль внешних side effects, идемпотентность, rollback |
-| A08 | Scrapy для HTML, Playwright изолированно для JS | Уменьшение стоимости и SSRF/JS рисков |
+| A08 | T06 pinned transport + stdlib parser; Playwright изолированно в T07 | Уточнён исходный Scrapy choice: единственная SSRF граница, без второго HTTP stack; rationale — раздел T06 |
 | A09 | Docker Compose локально; managed Postgres/Redis/object storage в prod | Не нужен Kubernetes в MVP; облако выбирается по бюджету/резидентности |
 | A10 | uv workspace + uv.lock для Python; pnpm workspace + lockfile для TS | Единые воспроизводимые зависимости; внутренние Python-пакеты разрешаются локально через workspace sources; strict проверки запускаются до добавления entrypoints |
 | A11 | Garage для локального S3 в T00; PostgreSQL 17/pgvector и Redis 8.2 | Официальные multiarch-образы закреплены digest; single-node Garage достаточен для локальных артефактов. MinIO Community больше не поддерживается; production storage выбирается отдельно |
@@ -248,3 +248,26 @@ Next proxy создаёт nonce CSP до dynamic render; API имеет body/que
 networking не выдаются за реализованные. CI добавляет offline source secret scan
 и explicit online locked dependency audit (общий workspace lock включает codegen);
 отдельный dev dump/object restore test.
+
+## T06 — HTML crawler
+
+[Crawl](./packages/backend/src/seo_optimus_backend/crawl/) использует job engine:
+одна доставка — один bounded HTTP request. Каждый page redirect снова проходит
+frontier, robots и host slot. Frontier, raw intent и observations сохраняются с
+lease fence; неизвестный PUT разрешает только readback. Ref/body коммитятся до IO,
+после checksum confirmation SQL body очищается. Snapshots/edges append-only.
+
+ADR A08 уточнён: вместо нового Scrapy HTTP stack/reactor используем pinned transport
+T05 + stdlib HTML/XML parser, сохраняя единственную SSRF границу без новых deps.
+Playwright остаётся T07. Robots: RFC9309 groups/merge/longest/allow tie/wildcard/$/
+percent-UTF8, original authority после redirects; 5xx/network fail closed, 401/403
+также консервативно закрыты. Cache <=24h; sitemap indexes deduplicated, DTD/entities
+запрещены. Raw HTML не исполняется и не передаётся LLM.
+
+Full deadline=null; quick effective cap<=500 URL. URL/depth/bytes/documents/frontier
+limits дают partial. Continuation создаёт новый run, наследует observations/refs,
+прежний report не меняется. Global SQL host slot: concurrency1 (строже initial2),
+>=1s после response, Crawl-delay/Retry-After/backoff; другим проектам данные не выдаются.
+До подтверждённого сайта/нагрузки T13 admission только source=synthetic на закрытом
+fixture; public transport реализован, public admission закрыт. T07/T08/T09/T13
+browser/PSI/rules/UI/500-5000 benchmarks не считаются пройденными.

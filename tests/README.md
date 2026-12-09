@@ -170,3 +170,9 @@ pg_dump/restore с SQL/idempotency/RLS/object readback. Только свои UU
 fixtures; cleanup не удаляет application DB/foreign objects/volumes.
 `make secret-scan` offline, входит make check; `make audit-dependencies` explicit
 online (OSV + npm, без private input), отдельный обязательный CI step.
+
+T06 добавляет tests/unit/test_crawl.py, tests/security/test_crawl_boundaries.py и
+опциональный tests/integration/test_crawl_runtime.py (RUN_LOCAL_MIGRATION_TESTS=1).
+Transport — closed synthetic fixture, DB/S3 настоящие disposable scoped ресурсы;
+проверяются throttle/robots/redirect, unknown PUT/restart, continuation и raw auth.
+Fresh/previous0004→0005 migration и metadata drift обязательны; результат — Plan4.18.

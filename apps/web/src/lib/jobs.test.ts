@@ -7,6 +7,11 @@ import { shellCopy } from "./shell-copy.ts";
 const project = "00000000-0000-4000-8000-000000000001";
 const id = "00000000-0000-4000-8000-000000000002";
 const fixture = { schema_version: 1, synthetic: true, id, project_id: project, type: "provider.fixture", status: "partial", progress: { stage: "provider", processed: 1, discovered: 2, elapsed_seconds: 1, eta_seconds: null }, cancel_requested: false, error_code: null, retry_of: null, result_ref: null, created_at: "2026-12-08T00:00:00Z", started_at: null, finished_at: null, heartbeat_at: null, deadline_at: null, cost: { mode: "synthetic", reserved_usd: "1.000001", held_usd: "1.000001", actual_usd: null, state: "unknown" } };
+
+await test("synthetic HTML crawl uses persisted discovery without inventing ETA or cost", () => {
+  assert.equal(isJob({ ...fixture, type: "crawl.html", progress: { ...fixture.progress, stage: "crawl", processed: 1, discovered: 7 }, cost: null }, project), true);
+  assert.equal(isJob({ ...fixture, type: "crawl.html", progress: { ...fixture.progress, stage: "crawl", processed: 8, discovered: 7 }, cost: null }, project), false);
+});
 await test("job boundary rejects foreign scope, unknown schemas and invented numeric truth", () => {
   assert.ok(isJob(fixture, project));
   for (const override of [{ project_id: id }, { schema_version: 2 }, { synthetic: false }, { status: "published" }, { created_at: "yesterday" }, { progress: { ...fixture.progress, processed: 3 } }, { cost: { ...fixture.cost, actual_usd: 0 } }, { cost: { ...fixture.cost, state: "made-up" } }]) assert.equal(isJob({ ...fixture, ...override }, project), false);

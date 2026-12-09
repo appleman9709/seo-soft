@@ -402,3 +402,12 @@ Linux-specific Redis ACL/Garage RPC permissions исправлены; host crede
 Бизнес-сценарии T01+, live SEO/LLM/GSC API и production CMS в этом каркасе отсутствуют.
 Требования безопасности и приемки заданы в [SECURITY.md](./SECURITY.md),
 [API.md](./API.md), [DATABASE.md](./DATABASE.md) и [PRD.md](./PRD.md).
+
+## T06: HTML crawler
+
+Текущий срез добавляет typed /api/v1/projects/{id}/crawls, durable frontier,
+robots/sitemaps, raw observations и continuation; подробный контракт — [API](./API.md).
+До разрешённого пилота T13 доступен только явно synthetic closed fixture, public
+admission закрыт. Это HTML observations, не готовый SEO report/rule engine/JS.
+Применение новой local схемы: make migrate; проверка: make openapi check,
+make test-integration, make test-e2e. Результаты приёмки — [Plan 4.18](./Plan.md#418-t06--html-crawler).

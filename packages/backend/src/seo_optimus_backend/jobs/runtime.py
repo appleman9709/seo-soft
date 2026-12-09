@@ -28,6 +28,7 @@ from seo_optimus_backend.jobs.service import (
     run_schedule,
 )
 from seo_optimus_backend.local import CONTROL_ROLE, LocalServices
+from seo_optimus_backend.safe_fetch import Fetched
 from seo_optimus_backend.usage.gateway import Registry, local_registry
 from seo_optimus_backend.usage.runtime import prepare, run
 
@@ -60,7 +61,12 @@ def control_engine() -> Engine:
 
 
 def execute(
-    job_id: UUID, runtime: Engine, control: Engine, registry: Registry | None = None
+    job_id: UUID,
+    runtime: Engine,
+    control: Engine,
+    registry: Registry | None = None,
+    *,
+    crawl_transport: Callable[[str, int], Fetched] | None = None,
 ) -> None:
     # The queue supplies only the job ID. Actor/project are loaded from SQL,
     # never from a Celery argument, tool payload or user-provided scope.
@@ -82,16 +88,24 @@ def execute(
         ) as repo:
             job = get_job(repo, project, job_id, edit=True)
             provider = job.type == JobType.PROVIDER
+            crawler = job.type == JobType.CRAWL
             lease = prepare(repo, job, registry) if provider else None
             token = None if provider else claim(repo, job)
             if not provider:
                 if token is None:
                     return
-                data = CheckpointInput.model_validate(job.payload)
-                processed = min(job.processed + data.batch_size, data.units)
+                if not crawler:
+                    data = CheckpointInput.model_validate(job.payload)
+                    processed = min(job.processed + data.batch_size, data.units)
         if provider:
             if lease is not None:
                 run(runtime, actor, project, job_id, lease, registry)
+            return
+        if crawler:
+            from seo_optimus_backend.crawl.runtime import run as crawl_run
+
+            assert token is not None
+            crawl_run(runtime, actor, project, job_id, token, crawl_transport)
             return
         # Only deterministic synthetic counting is registered. No external side
         # effects or user content; future handlers must define safe checkpoints.

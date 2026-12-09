@@ -7,23 +7,16 @@ from uuid import UUID
 
 from pydantic import Field, TypeAdapter, field_validator
 
+from seo_optimus_backend.crawl.schemas import CrawlInput
 from seo_optimus_backend.identity.schemas import Wire
+from seo_optimus_backend.jobs.states import JobStatus as JobStatus
 from seo_optimus_backend.usage.contracts import CostOut, ProviderRequest
 
 
 class JobType(StrEnum):
     CHECKPOINT = "system.checkpoint"
     PROVIDER = "provider.fixture"
-
-
-class JobStatus(StrEnum):
-    QUEUED = "queued"
-    RUNNING = "running"
-    RETRY_WAIT = "retry_wait"
-    SUCCEEDED = "succeeded"
-    PARTIAL = "partial"
-    FAILED = "failed"
-    CANCELED = "canceled"
+    CRAWL = "crawl.html"
 
 
 TERMINAL = frozenset(
@@ -74,12 +67,12 @@ class ProviderJobInput(Wire):
         return self.request.units
 
 
-JobInput = CheckpointInput | ProviderJobInput
+JobInput = CheckpointInput | ProviderJobInput | CrawlInput
 job_input = TypeAdapter(JobInput)
 
 
 class Progress(Wire):
-    stage: Literal["checkpoint", "provider"] = "checkpoint"
+    stage: Literal["checkpoint", "provider", "crawl"] = "checkpoint"
     processed: int
     discovered: int
     elapsed_seconds: float
@@ -92,7 +85,7 @@ class JobOut(Wire):
     id: UUID
     project_id: UUID
     type: JobType
-    synthetic: Literal[True] = True
+    synthetic: bool = True
     status: JobStatus
     progress: Progress
     cancel_requested: bool

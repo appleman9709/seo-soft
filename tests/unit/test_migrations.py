@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def test_single_bootstrap_head_and_offline_sql() -> None:
     config = migration_config(ROOT)
-    assert ScriptDirectory.from_config(config).get_heads() == ["0004_usage"]
+    assert ScriptDirectory.from_config(config).get_heads() == ["0005_crawl"]
     stream = StringIO()
     config.output_buffer = stream
     command.upgrade(config, "0001_bootstrap", sql=True)
