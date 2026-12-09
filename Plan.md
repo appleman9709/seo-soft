@@ -1,6 +1,6 @@
 # План реализации SEO Optimus AI
 
-Обновлено: 09.12.2026. T00–T05 DONE. T06 IN_PROGRESS: HTML crawler; план и evidence — 4.18. T07 не начат.
+Обновлено: 09.12.2026. T00–T06 DONE. HTML crawler: реализация, проверки и ошибки — 4.18. Следующий T07, не начат.
 
 ## 1. Основание и текущее состояние
 
@@ -1281,7 +1281,7 @@ history/произвольную энтропию. Credentials/volumes сохр�
 
 ### 4.18. T06 — HTML crawler
 
-**Status:** IN_PROGRESS, Codex, 09.12.2026. Base T05 `0aa114e`; исходный checkout был чистым.
+**Status:** DONE, Codex, 09.12.2026. Base T05 `0aa114e`; исходный checkout был чистым.
 План: typed crawl job/API и новая миграция с forced RLS; durable frontier,
 нормализация, RFC9309 robots и bounded sitemap index; извлечение HTML observations/
 ссылок, private raw refs до S3 IO; lease-fenced batch/recovery/cancel/continuation,
@@ -1307,7 +1307,18 @@ recreation; Docker/volumes в этом срезе не менялись). Все
 записи, throttle между проектами, RLS/FK/viewer/revocation и robots redirects.
 Fresh/0004→0005 upgrade/metadata drift пройдены. `make test-e2e`: 14 passed,
 LOCAL_APPS_STOPPED. `make audit-dependencies`: OSV/npm без advisory (все severity=0).
-Exact-head GitHub CI пока pending; DONE не заявляется до обязательной приёмки.
+GitHub CI на code SHA [`39c1c4d`](https://github.com/appleman9709/seo-soft/commit/39c1c4d6e26af178691a3eb52718e61f0e5aa742):
+[run 48338342507](https://github.com/appleman9709/seo-soft/actions/runs/48338342507),
+`checks` / `local-stack` SUCCESS. По logs: те же 151 unit + 4 contracts + 51 web +
+57 security + 1 load; integration 54 passed/1 opt-in skipped (110.12s), E2E
+14 passed (52.7s), LOCAL_APPS_STOPPED и runner cleanup SUCCESS. Dependency audit
+0 advisory; обязательная приёмка T06 закрыта. Итоговая запись статуса публикуется
+отдельным documentation commit; CI итогового HEAD доступен в PR.
+
+[Draft PR #29](https://github.com/appleman9709/seo-soft/pull/29),
+`codex/t06-html-crawler` → `codex/t05-security-observability` (#28), 42 файла.
+Публикуются только исходники; текущие 9 local credentials сверены со всеми
+publishable files без вывода значений. Live/paid/CMS, merge и deploy не выполнялись.
 
 Ошибки/решения: исправлены Ruff imports/format/long lines, floating promise в TS
 тесте, одинаковые имена unit/integration модулей и mypy ошибки enum/optional/kwargs;
@@ -1430,7 +1441,7 @@ T35. Новых runtime зависимостей нет; ADR A08 и API/DB/secur
 
 После каждого Txx обновлять шаблон статуса в [TASKS.md](./TASKS.md): status, owner, даты, acceptance evidence, измененные файлы, ограничения и следующая зависимость. При незакрытой обязательной приемке задача остается IN_PROGRESS или BLOCKED с объяснением; готовность отдельных частей не равна DONE.
 
-**T00–T05 — DONE. T06 — IN_PROGRESS, 09.12.2026.**
-Реализация, проверки, ошибки и ограничения T06 — 4.18. Следующий после приёмки
+**T00–T06 — DONE, 09.12.2026.**
+Реализация, проверки, ошибки и ограничения T06 — 4.18. Следующий
 ID — **T07**, не начат. Production/live providers/CMS не подключались;
 merge/deploy не выполнялись.

@@ -1,6 +1,6 @@
 # Backlog разработки SEO Optimus AI
 
-Версия 1.1 | Обновление 09.12.2026: T00–T05 DONE, T06 IN_PROGRESS, T07–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
+Версия 1.1 | Обновление 09.12.2026: T00–T06 DONE, T07–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
 
 ## R0 — Foundation
 | ID | Задача / размер | Depends | Deliverable и acceptance |
@@ -151,7 +151,7 @@
 
 ### Статус T06 — 09.12.2026
 
-- **Status:** IN_PROGRESS, Codex; зависимости T02/T05 DONE.
+- **Status:** DONE, Codex, 09.12.2026; зависимости T02/T05 DONE.
 - **Plan:** [Plan 4.18](./Plan.md#418-t06--html-crawler): durable HTML crawler,
   robots/sitemap/normalization/observations/raw refs/graph, recovery/continuation,
   scope/RLS and throttle; fixture-only admission before authorized pilot.
@@ -163,7 +163,11 @@
   54 passed, 1 skipped (отдельный opt-in container recreation); все 7 новых crawler
   tests PASS, fresh + previous0004→0005 + metadata drift PASS. `make test-e2e`
   14 passed + LOCAL_APPS_STOPPED; OSV/npm audit — 0 advisory; editor errors — 0.
-  Exact-head GitHub CI pending, поэтому статус пока IN_PROGRESS.
+  [CI 48338342507](https://github.com/appleman9709/seo-soft/actions/runs/48338342507)
+  на code SHA `39c1c4d6e26af178691a3eb52718e61f0e5aa742`: checks/local-stack
+  SUCCESS, те же counts, миграции и runner cleanup PASS. Обязательная приёмка закрыта.
+  [Draft PR #29](https://github.com/appleman9709/seo-soft/pull/29), stacked base T05;
+  итоговая documentation запись проверяется CI отдельно. Merge/deploy не выполнялись.
 - **Files:** [crawl](./packages/backend/src/seo_optimus_backend/crawl/),
   [API](./apps/api/src/seo_optimus_api/crawl.py), [migration](./infra/migrations/versions/0005_crawl.py),
   jobs/runtime, generated contracts, job label/parser, unit/security/integration
@@ -174,7 +178,7 @@
 - **Limits:** source synthetic only до consent/load policy T13; public transport
   закрыт на admission; JS/PSI/rules/audit UI и 500/5000 benchmarks не заявляются.
   Production retention/provisioning остаются gate T35. Live/paid/CMS не запускались.
-- **Next dependency:** T07 после полной приёмки T06, не начат.
+- **Next dependency:** T07 (TODO), не начат; обязательная приёмка T06 закрыта.
 
 ## R1 — MVP analytics
 | ID | Задача / размер | Depends | Deliverable и acceptance |
