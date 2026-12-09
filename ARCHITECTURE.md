@@ -233,3 +233,18 @@ snapshot как источник истины, отменяет запросы �
 Root theme берётся из HttpOnly preference cookie, locale отделён от content locale.
 Новых production services/DB migrations/runtime dependencies нет; axe — pinned
 dev-only dependency для T04 accessibility gate.
+
+T05 добавляет внутренние [safe GET transport](./packages/backend/src/seo_optimus_backend/safe_fetch.py)
+и [scoped local S3](./packages/backend/src/seo_optimus_backend/storage.py), без нового
+public HTTP fetch/upload endpoint. DNS/IP/redirect guard и immutable object ref
+переиспользуются T06; caller сохраняет ref до storage IO и reconciliation.
+[OTel](./packages/backend/src/seo_optimus_backend/telemetry.py) вручную инструментирует
+API/worker, metadata-only JSON и low-cardinality metrics экспортируются локально;
+никакой auto HTTP/SQL instrumentation с сырым контентом. SDK1.45.2 согласован с
+FastAPI0.165; SDK1.46.1 отклонён из-за deprecated import в framework, strict warnings
+сохранены. Existing cryptography используется только operator restore drill.
+Next proxy создаёт nonce CSP до dynamic render; API имеет body/query limits и
+санитизированные security headers/errors. External collector/alerts и JS isolated
+networking не выдаются за реализованные. CI добавляет offline source secret scan
+и explicit online locked dependency audit (общий workspace lock включает codegen);
+отдельный dev dump/object restore test.

@@ -35,6 +35,13 @@ from seo_optimus_backend.identity.schemas import (
     WorkspaceInput,
 )
 from seo_optimus_backend.local import APP_ROLE, LocalServices
+from seo_optimus_backend.telemetry import (
+    AUDIT_ACTIONS,
+    Operation,
+    correlation,
+    telemetry,
+    verified_scope,
+)
 
 
 class AccessError(Exception):
@@ -122,6 +129,7 @@ class Repository:
             raise AccessError()
         if permission not in PERMISSIONS[Role(member.role)]:
             raise AccessError("PERMISSION_DENIED", 403)
+        verified_scope(workspace.id, None, self.actor)
         return workspace
 
     def project(
@@ -153,10 +161,11 @@ class Repository:
         )
         if member is None or permission not in PERMISSIONS[Role(member.role)]:
             raise AccessError("PERMISSION_DENIED", 403)
+        verified_scope(project.workspace_id, project.id, self.actor)
         return project
 
     def audit(self, action: str, resource_id: UUID) -> None:
-        if self.workspace_id is None:
+        if self.workspace_id is None or action not in AUDIT_ACTIONS:
             raise AccessError()
         self.session.add(
             AuditEvent(
@@ -169,6 +178,8 @@ class Repository:
                 request_id=self.request_id,
             )
         )
+        verified_scope(self.workspace_id, self.project_id, self.actor)
+        telemetry().event(Operation.AUDIT, "attempted")
 
     def create_workspace(self, data: WorkspaceInput) -> Workspace:
         workspace = Workspace(id=uuid4(), owner_id=self.actor, **data.model_dump())
@@ -302,6 +313,8 @@ def authorized_repository(
         user = session.get(User, principal.user_id)
         if user is None or user.status != "active":
             raise AccessError("AUTHENTICATION_REQUIRED", 401)
+        # FastAPI sync dependency setup/teardown may use different Context copies.
+        # Never carry a ContextVar token across this yield; middleware owns it.
         yield Repository(session, principal.user_id, request_id)
 
 
@@ -318,5 +331,6 @@ def worker_repository(
     with Session(engine, expire_on_commit=False) as session, session.begin():
         set_scope(session, actor=actor_id)
         repository = Repository(session, actor_id, request_id)
-        repository.project(project_id, permission)
-        yield repository
+        with correlation(request_id=request_id, actor_id=actor_id):
+            repository.project(project_id, permission)
+            yield repository

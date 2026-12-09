@@ -226,3 +226,13 @@ Set local scope from verified server auth inside every transaction; app role is 
 
 ## 9. Storage and lifecycle
 Raw HTML/LLM/provider JSON/backup/export objects in private bucket scoped by project, signed short-lived access after authorization, checksum. Default raw 30d, raw AI responses and SERP 90d, normalized facts 24mo, audit events 12mo, CMS backups 90d (configurable); knowledge retained until deletion. Maintain deletion job for relational data, vectors, objects, caches, backups expiry; legal holds explicit. Aggregate rollups by day/market and provider; index pgvector HNSW only after embedding dimension fixed, filtered retrieval and recall tests. Migrations expand/contract; CI fresh install + migrate prior version + integrity tests + restore test. No production destructive migrations without approval.
+
+T05 DB schema не меняется. Audit action registry ограничен кодом, SQL audit остаётся
+append-only/RLS из T01. ObjectRef typed/immutable-by-write (kind/UUID/checksum/size/
+expiry) передаётся внутренним caller и должен сохраняться в durable artifact/job
+record до S3 IO в соответствующем T06+ workflow; T05 не добавляет upload API или
+универсальную таблицу произвольных объектов. Доступ к ключу всегда reauthorize и
+server workspace/project namespace, stored S3 metadata сверяется с ref.
+Dev pg_dump/pg_restore упражняется только на synthetic UUID DBs с сохранением
+owners/grants/RLS, jobs/idempotency и private object readback. Production backup
+principal/key custody и полный lifecycle/retention gate остаются перед production.
