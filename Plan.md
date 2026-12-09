@@ -1,6 +1,6 @@
 # План реализации SEO Optimus AI
 
-Обновлено: 09.12.2026. T00–T04 DONE. T05 IN_PROGRESS: security/observability baseline; план, проверки и ошибки — 4.17. T06 не начат.
+Обновлено: 09.12.2026. T00–T05 DONE. Security/observability baseline T05: реализация, проверки и ошибки — 4.17. Следующий ID — T06, не начат.
 
 ## 1. Основание и текущее состояние
 
@@ -17,7 +17,7 @@
 - Ошибки `python3`, `make`, `git` и `xcode-select` внутри песочницы не подтвердили отсутствие Developer Tools на компьютере. Вне песочницы эти инструменты работают; переустановка Developer Tools не потребовалась.
 - История Git не проверялась: локальный каталог Git отсутствует, инициализация в шагах 1–3 не проводилась.
 
-Завершены шаги 1–9 раздела 4.1. История T00 — 4.3–4.12; T01 — 4.13; T02 — 4.14; T03 — 4.15; текущая реализация и приёмка T04 — 4.16. Статусы и evidence — в [TASKS.md](./TASKS.md).
+Завершены шаги 1–9 раздела 4.1. История T00 — 4.3–4.12; T01 — 4.13; T02 — 4.14; T03 — 4.15; T04 — 4.16; реализация и приёмка T05 — 4.17. Статусы и evidence — в [TASKS.md](./TASKS.md).
 
 ## 2. Цель и границы поставки
 
@@ -1154,7 +1154,7 @@ quote UI и прочие будущие SEO flows относятся к T09+. T0
 
 ### 4.17. T05 — security и observability baseline
 
-**Status:** IN_PROGRESS, Codex, 09.12.2026. Зависимости T00–T04 закрыты;
+**Status:** DONE, Codex, 09.12.2026. Зависимости T00–T04 закрыты;
 исходный checkout чистый, base ffaf3c09a2a71d0fa19cffefd2e4430d48512807.
 
 План: (1) SSRF safe GET fetcher: exact host scope, public DNS/IP pinning,
@@ -1196,7 +1196,7 @@ local/CI gates и итоговый evidence. JS crawling и production deploymen
   transport Problem responses (400/403/408/413/414/500). Контракты согласованы в
   API/DATABASE/SECURITY/ARCHITECTURE и README/test/infra/scripts docs.
 
-Проверки: `make check` PASS: **123 Python unit, 54 Node, 53 security,
+Проверки: локальный `make check` PASS: **123 Python unit, 54 Node, 53 security,
 1 load**, Ruff/format, mypy75, typed ESLint/strict TS, production build,
 OpenAPI/client drift и SECRET_SCAN_OK. Включены IPv6/bypass/context regressions.
 `make audit-dependencies`
@@ -1204,10 +1204,20 @@ PASS: Python advisory IDs=[], все Node severity counts=0 (workspace/codegen).
 `RUN_LOCAL_INFRA_RECREATE=1 make test-integration`: **47 passed, 0 skipped,
 56.82s**; `make test-e2e`: **14 passed, 48.6s + LOCAL_APPS_STOPPED**, включая
 1440/768/375/theme/axe/project/reconnect и CSP/CSRF/XSS/body bounds.
+После CI fix: `make lint typecheck test-security secret-scan` PASS,
+**54 security**, включая fresh-setup regression; проверки не отключались.
 Editor diagnostics: No errors found, diff whitespace PASS. Draft [PR #28](https://github.com/appleman9709/seo-soft/pull/28),
 base T04; первый CI [run 48238172150](https://github.com/appleman9709/seo-soft/actions/runs/48238172150)
 обнаружил несовместимость secret scan с setup до миграции (см. ошибку 10).
-После исправления добавлен regression test; повторный gate/CI ожидается.
+Финальная реализация [ca8c9ca8153ea4d0e675c2132805770ef4281a27](https://github.com/appleman9709/seo-soft/commit/ca8c9ca8153ea4d0e675c2132805770ef4281a27):
+оба jobs checks/local-stack **SUCCESS**, [run 48238854588](https://github.com/appleman9709/seo-soft/actions/runs/48238854588).
+Ubuntu: 123 unit / 54 Node / **54 security** / 1 load, lint/types/build/drift,
+SECRET_SCAN_OK и audit без advisories; **46 integration + 1 skipped (58.34s)**,
+**14 Chromium e2e (50.1s)** + LOCAL_APPS_STOPPED. Skip — явный opt-in recreate,
+проверенный локально в полном прогоне 47/0; restore drill прошёл и на Ubuntu.
+Изменения: [35 файлов](https://github.com/appleman9709/seo-soft/pull/28/files).
+После code acceptance меняется только итоговый статус/evidence в Plan/TASKS;
+CI итогового documentation commit проверяется отдельно в PR.
 
 Ошибки и решения:
 
@@ -1267,7 +1277,7 @@ KMS/rotation, external collector/alerts/log retention — до production/T35.
 ObjectRef durable persistence/retention workflows — профильные T06/T18/T35;
 выданный signed URL работает до expiry. Source secret scan не сканирует всю Git
 history/произвольную энтропию. Credentials/volumes сохранены, merge/deploy нет.
-T06 не начат; T05 остаётся IN_PROGRESS до завершения полного gate/CI.
+Незакрытых блокеров обязательной приёмки T05 нет. T06 не начат.
 
 ## 5. Этапы реализации и условия перехода
 
@@ -1371,7 +1381,7 @@ T06 не начат; T05 остаётся IN_PROGRESS до завершения 
 
 После каждого Txx обновлять шаблон статуса в [TASKS.md](./TASKS.md): status, owner, даты, acceptance evidence, измененные файлы, ограничения и следующая зависимость. При незакрытой обязательной приемке задача остается IN_PROGRESS или BLOCKED с объяснением; готовность отдельных частей не равна DONE.
 
-**T00–T04 — DONE. T05 — IN_PROGRESS, 09.12.2026.**
-Реализация, проверки, ошибки и ограничения T05 — 4.17. Следующий после приёмки
+**T00–T05 — DONE, 09.12.2026.**
+Реализация, проверки, ошибки и ограничения T05 — 4.17. Следующий
 ID — **T06**, не начат. Production/live providers/CMS не подключались;
 merge/deploy не выполнялись.

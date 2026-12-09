@@ -1,6 +1,6 @@
 # Backlog разработки SEO Optimus AI
 
-Версия 1.1 | Обновление 09.12.2026: T00–T04 DONE, T05 IN_PROGRESS, T06–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
+Версия 1.1 | Обновление 09.12.2026: T00–T05 DONE, T06–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
 
 ## R0 — Foundation
 | ID | Задача / размер | Depends | Deliverable и acceptance |
@@ -120,7 +120,7 @@
 
 ### Статус T05 — 09.12.2026
 
-- **Status:** IN_PROGRESS, Codex. Security/observability baseline;
+- **Status:** DONE, Codex. Security/observability baseline;
   план и evidence — [Plan 4.17](./Plan.md#417-t05--security-и-observability-baseline).
 - **Scope:** safe GET/DNS/IP/TLS/redirect/limits; project-scoped private S3 refs,
   conditional immutable PUT/readback/sign; metadata-only audit/OTel, API limits/
@@ -130,8 +130,16 @@
 - **Local evidence:** `make check` PASS (123 unit / 54 Node / 53 security /
   1 load, lint/types/build/drift/secret scan), 47 integration / 0 skipped
   with recreate (56.82s), 14 Chromium e2e (48.6s), LOCAL_APPS_STOPPED;
-  audit advisory IDs=[] / all Node severity counts=0. Первый Ubuntu CI выявил
-  scanner/setup ordering issue; исправление и regression проходят повторный gate.
+  audit advisory IDs=[] / all Node severity counts=0. После CI scanner fix:
+  lint/typecheck + 54 security + secret scan PASS.
+- **Remote evidence:** [PR #28](https://github.com/appleman9709/seo-soft/pull/28),
+  [35 changed files](https://github.com/appleman9709/seo-soft/pull/28/files);
+  code [ca8c9ca8153ea4d0e675c2132805770ef4281a27](https://github.com/appleman9709/seo-soft/commit/ca8c9ca8153ea4d0e675c2132805770ef4281a27),
+  checks/local-stack SUCCESS: [run 48238854588](https://github.com/appleman9709/seo-soft/actions/runs/48238854588).
+  Ubuntu: 123 unit / 54 Node / 54 security / 1 load, zero advisories,
+  46 integration + 1 opt-in recreate skip (локально 47/0), 14 e2e + apps stopped.
+  Первый failed CI и исправление сохранены в Plan 4.17. Final documentation commit
+  проверяется отдельным CI в PR; merge/deploy не выполнялись.
 - **Fixed:** SDK/FastAPI warning compatibility, ContextVar sync yield/reset,
   export stream/type issues; cross-spawn/minimatch critical/high/low advisories;
   Docker context in backup fixture; corrected CSP attack probe, no weakened CSP;
@@ -139,7 +147,7 @@
 - **Limitations:** local-only baseline; JS/live/paid/CMS не включены. Durable
   artifact workflow/retention и production backup/KMS/RPO/RTO/collector/alerts,
   full future approval/AI/JS security gates — соответствующие T06+/T35 tasks.
-- **Next dependency:** T06 (TODO), только после приёмки T05.
+- **Next dependency:** T06 (TODO), не начат; обязательная приёмка T05 закрыта.
 
 ## R1 — MVP analytics
 | ID | Задача / размер | Depends | Deliverable и acceptance |
