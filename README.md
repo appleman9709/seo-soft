@@ -1,5 +1,15 @@
 # SEO Optimus AI
 
+T05 добавляет security/observability baseline: internal SSRF-safe GET и scoped
+private S3, metadata-only OTel, nonce CSP, Origin/body limits, source secret scan
+и encrypted disposable DB/object restore drill. Публичного arbitrary fetch/upload
+endpoint нет; JS/live/paid/CMS по-прежнему выключены. Контракты/границы —
+[SECURITY T05](./SECURITY.md#t05--реализованный-local-baseline-09122026).
+`make secret-scan` работает offline и входит `make check`;
+`make audit-dependencies` отдельно проверяет locked public package metadata
+через OSV/npm (workspace lock включает codegen). `make test-integration` содержит
+local synthetic encrypted restore drill, без восстановления поверх app DB.
+
 T04 добавляет RU/EN shell с темами и responsive navigation. После `make dev`
 войдите через `/login`, выберите проект в `/workspaces` и откройте «Обзор проекта».
 Routes `/projects/:id/overview|jobs|settings` показывают реальные настройки и

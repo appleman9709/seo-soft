@@ -140,3 +140,11 @@ Compose остается работать. Volumes/credentials автомати�
 
 Другие каталоги: [migrations/](./migrations/) — bootstrap Alembic; [deployment/](./deployment/) —
 будущий staging/production; [observability/](./observability/) — T05.
+
+T05 observability пишет metadata-only JSON logs/spans и OTel count/duration/status
+metrics в private supervisor logs. Нет public/global metrics endpoint или remote
+collector с tenant IDs; для production нужны отдельные restricted collector,
+rotation/retention/alert delivery и проверка key custody. `make test-integration`
+включает encrypted disposable SQL/object restore; local Garage conditional PUT,
+private signed GET/anonymous deny и readback проверяются реально. Production
+backup/RPO/RTO/HA и изолированный browser egress этими fixtures не подтверждаются.

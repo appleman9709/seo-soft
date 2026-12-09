@@ -336,3 +336,23 @@ Canonical UI: `/projects/:id/overview|jobs|settings?lang=ru|en`; jobs query
 `status`, `cursor`, `job` не содержит credentials. При смене проекта job/cursor
 сбрасываются. Выбор проекта ограничен первой страницей плюс текущий deep link;
 полный cursor selector доступен через `/workspaces`.
+
+### T05 — safety boundary (09.12.2026)
+
+Новых public business endpoints нет; OpenAPI/client дополнены общими Problem
+ответами 400/403/408/413/414/500 для транспортных границ. API выдаёт
+server request ID/no-store/nosniff/DENY/no-referrer и CSP `default-src 'none'`.
+Unsafe requests с присутствующим чужим Origin → 403 ORIGIN_INVALID; Bearer CLI
+без Origin сохраняется. Cookie mutations BFF требуют точного local web Origin.
+JSON body stream ограничен 64 KiB/10 s, query — 8192 bytes; ошибки 408/413/414
+санитизированы. Неожиданная ошибка → 500 INTERNAL_ERROR без exception text.
+Preference payload ограничен 1024 bytes. Next page CSP получает новый nonce на
+каждый request, script strict-dynamic, frame/object/base restrictions; в production
+build нет unsafe-inline/unsafe-eval. Local HTTP не получает HSTS/upgrade-to-HTTPS.
+
+Safe fetch и private object storage — внутренние server adapters, не AI tools
+или arbitrary URL/upload endpoints. Policy/ref должны быть связаны с проверенным
+project context. Signed object GET после membership/role/metadata recheck,
+TTL <=300 s и остатка retention; link — bearer capability до expiry, не логировать.
+DB/object reference persistence и robots/frontier orchestration добавит T06;
+браузерный JS adapter не зарегистрирован до изолированного egress в T07.

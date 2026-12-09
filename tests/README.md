@@ -155,3 +155,18 @@ Outage interception явно synthetic; SEO/provider data не подменяю�
 [Node boundaries](../apps/web/src/lib/jobs.test.ts) проверяют DTO scope/schema,
 nullable money, monotonic events, allowlisted routes и locale parity.
 Tenant integration дополнена current permission read/role/revocation checks.
+
+T05: [safe-fetch security](./security/test_safe_fetch.py) покрывает URL/IP encodings,
+IPv6/mixed DNS/rebinding/peer/TLS host, redirects, byte/compression/time bounds
+на synthetic loopback transport, без внешних сайтов. [Telemetry/API](./security/test_observability.py)
+проверяет redaction/correlation/low-cardinality metrics, origin, streamed body limit,
+санитизированные errors и отсутствие publish/fetch/CMS job bypass. [Scans](./security/test_source_scans.py)
+проверяют secret patterns и public-only package metadata.
+[Browser security](./e2e/security.spec.ts): nonce rotation, CSP violation от inline
+handler, работающий hydration, missing/foreign Origin и oversized preference.
+[Tenant integration](./integration/test_tenant_isolation.py) дополнена real private
+S3 conditional replay/ref/checksum/expiry/role/revoke checks и encrypted disposable
+pg_dump/restore с SQL/idempotency/RLS/object readback. Только свои UUID DB/object
+fixtures; cleanup не удаляет application DB/foreign objects/volumes.
+`make secret-scan` offline, входит make check; `make audit-dependencies` explicit
+online (OSV + npm, без private input), отдельный обязательный CI step.

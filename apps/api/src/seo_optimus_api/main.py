@@ -7,11 +7,13 @@ from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import Engine
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 from starlette.responses import Response as StarletteResponse
 
 from seo_optimus_api.identity import router
 from seo_optimus_api.jobs import router as jobs_router
+from seo_optimus_api.limits import BodyLimit
 from seo_optimus_api.usage import router as usage_router
 from seo_optimus_backend import APPLICATION_NAME
 from seo_optimus_backend.config import load_settings
@@ -23,6 +25,8 @@ from seo_optimus_backend.health import (
 )
 from seo_optimus_backend.identity.auth import TokenVerifier
 from seo_optimus_backend.identity.repository import AccessError
+from seo_optimus_backend.identity.schemas import Problem
+from seo_optimus_backend.telemetry import Operation, correlation, telemetry
 from seo_optimus_backend.usage.gateway import Registry, local_registry
 
 
@@ -35,7 +39,12 @@ def create_app(
     provider_registry: Registry | None = None,
 ) -> FastAPI:
     monitor = monitor or local_monitor()
-    application = FastAPI(title=APPLICATION_NAME, version="0.0.0")
+    application = FastAPI(
+        title=APPLICATION_NAME,
+        version="0.0.0",
+        responses={code: {"model": Problem} for code in (400, 403, 408, 413, 414, 500)},
+    )
+    application.add_middleware(BodyLimit)
     application.state.identity_engine = identity_engine
     application.state.token_verifier = token_verifier
     application.state.provider_registry = provider_registry or local_registry()
@@ -71,6 +80,19 @@ def create_app(
     async def access_error(request: Request, error: AccessError) -> JSONResponse:
         return problem(request, error.status, error.code)
 
+    @application.exception_handler(HTTPException)
+    async def http_error(request: Request, error: HTTPException) -> JSONResponse:
+        codes = {
+            400: "INVALID_REQUEST",
+            404: "RESOURCE_NOT_FOUND",
+            405: "METHOD_NOT_ALLOWED",
+            408: "REQUEST_TIMEOUT",
+            413: "REQUEST_TOO_LARGE",
+        }
+        return problem(
+            request, error.status_code, codes.get(error.status_code, "REQUEST_REJECTED")
+        )
+
     @application.exception_handler(RequestValidationError)
     async def validation_error(
         request: Request, error: RequestValidationError
@@ -93,9 +115,32 @@ def create_app(
         call_next: Callable[[Request], Awaitable[StarletteResponse]],
     ) -> StarletteResponse:
         request.state.request_id = uuid4()
-        response = await call_next(request)
+        response: StarletteResponse
+        with (
+            correlation(request_id=request.state.request_id),
+            telemetry().observe(Operation.HTTP) as observation,
+        ):
+            if request.method not in {"GET", "HEAD", "OPTIONS"} and request.headers.get(
+                "origin"
+            ) not in {None, f"http://127.0.0.1:{load_settings().web_port}"}:
+                response = problem(request, 403, "ORIGIN_INVALID")
+            elif len(request.scope.get("query_string", b"")) > 8192:
+                response = problem(request, 414, "REQUEST_TOO_LARGE")
+            else:
+                try:
+                    response = await call_next(request)
+                except Exception:
+                    response = problem(request, 500, "INTERNAL_ERROR")
+            telemetry().http_result(response.status_code)
+            observation.failed = response.status_code >= 500
         response.headers["X-Request-ID"] = str(request.state.request_id)
         response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        )
         return response
 
     @application.get("/health/live", response_model=Liveness, operation_id="healthLive")

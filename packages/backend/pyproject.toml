@@ -15,6 +15,7 @@ dependencies = [
     "sqlalchemy==2.1.9",
     "pyjwt[crypto]==2.15.1",
     "dnspython==2.9.2",
+    "opentelemetry-sdk==1.45.2",
 ]
 classifiers = ["Private :: Do Not Upload"]
 

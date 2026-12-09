@@ -1,6 +1,6 @@
 # План реализации SEO Optimus AI
 
-Обновлено: 08.12.2026. T00/T01/T02/T03/T04 DONE. T04: UI shell, local acceptance и remote CI PASS; проверки, ошибки и ограничения — 4.16. Следующий ID — T05 (не начат).
+Обновлено: 09.12.2026. T00–T04 DONE. T05 IN_PROGRESS: security/observability baseline; план, проверки и ошибки — 4.17. T06 не начат.
 
 ## 1. Основание и текущее состояние
 
@@ -1152,6 +1152,112 @@ security/observability baseline остаются staging/T05. Axe и keyboard п
 не являются полной сертификацией WCAG/VoiceOver. Audit/issue/resume, provider
 quote UI и прочие будущие SEO flows относятся к T09+. T05 не начат.
 
+### 4.17. T05 — security и observability baseline
+
+**Status:** IN_PROGRESS, Codex, 09.12.2026. Зависимости T00–T04 закрыты;
+исходный checkout чистый, base ffaf3c09a2a71d0fa19cffefd2e4430d48512807.
+
+План: (1) SSRF safe GET fetcher: exact host scope, public DNS/IP pinning,
+TLS hostname verification, redirects и защитные byte/time limits;
+(2) scoped private S3 wrapper, immutable conditional writes/readback/checksum,
+short-lived authorized links; (3) metadata-only audit + OTel logs/traces/metrics
+без raw URL/query/header/body/exception; (4) auth/CSRF/security headers и
+offline secret scan + explicit online locked dependency scan;
+(5) encrypted disposable DB/object backup restore drill, negative tests,
+local/CI gates и итоговый evidence. JS crawling и production deployment
+не включаются; live/paid/CMS выключены. T06 не начинать до полной приёмки T05.
+
+Реализация:
+
+- [safe_fetch](./packages/backend/src/seo_optimus_backend/safe_fetch.py): HTTP(S) GET,
+  exact domain policy, все DNS addresses public, numeric TCP pin/peer check,
+  default TLS hostname verification, повторная проверка redirect, bounded bytes/
+  DNS/HTTP/watchdog, compressed responses отклоняются. Нет proxy/auth/cookies,
+  arbitrary API tool или JS handler; robots/frontier — T06, browser egress — T07.
+- [storage](./packages/backend/src/seo_optimus_backend/storage.py): Repository/RLS
+  recheck + server workspace/project key, typed ref/kind/hash/size/expiry,
+  private local S3 conditional PUT и readback, no blind retry unknown outcome,
+  READ/EDIT/revocation guards и authorized GET link <=300s. Caller обязан сохранить
+  ref до IO в durable workflow; T05 не создаёт произвольный upload endpoint.
+- [telemetry](./packages/backend/src/seo_optimus_backend/telemetry.py): OTel1.45.2,
+  metadata-only audit/log/span/counter/duration/status-class, bounded256 span ring,
+  periodic local metrics, UUID-only context и explicit resource, без raw URLs/
+  bodies/headers/exceptions/tenant metric labels. [API](./apps/api/src/seo_optimus_api/main.py)
+  санитизирует unexpected errors, имеет Origin/query/body bounds и headers;
+  [Next proxy](./apps/web/src/proxy.ts) создаёт nonce CSP. Access log выключен.
+- [secret scan](./scripts/scan_secrets.py) offline в make check;
+  [dependency audit](./scripts/audit_dependencies.py) explicit OSV + npm для
+  Python и общего Node workspace lock (включая codegen), mandatory CI,
+  fail-closed, без ignore списков.
+- [backup drill](./scripts/backup_drill.py) + [integration](./tests/integration/test_tenant_isolation.py):
+  own UUID DB pg_dump/restore, private AES-GCM file/RAM key, tamper rejection,
+  preserved SQL/project/job/idempotency/RLS и recovery собственного private object.
+  DB schema не менялась, миграция не требуется. OpenAPI/client дополнены общими
+  transport Problem responses (400/403/408/413/414/500). Контракты согласованы в
+  API/DATABASE/SECURITY/ARCHITECTURE и README/test/infra/scripts docs.
+
+Проверки: итоговый `make check` PASS: **123 Python unit, 54 Node, 53 security,
+1 load**, Ruff/format, mypy75, typed ESLint/strict TS, production build,
+OpenAPI/client drift и SECRET_SCAN_OK. Включены IPv6/bypass/context regressions.
+`make audit-dependencies`
+PASS: Python advisory IDs=[], все Node severity counts=0 (workspace/codegen).
+`RUN_LOCAL_INFRA_RECREATE=1 make test-integration`: **47 passed, 0 skipped,
+56.82s**; `make test-e2e`: **14 passed, 48.6s + LOCAL_APPS_STOPPED**, включая
+1440/768/375/theme/axe/project/reconnect и CSP/CSRF/XSS/body bounds.
+Editor diagnostics: No errors found, diff whitespace PASS. Remote CI ещё не запущен.
+
+Ошибки и решения:
+
+1. OTel latest1.46.1 проверен в PyPI, но FastAPI0.165 импортирует deprecated
+   `_logs`; strict warnings остановили collection. Закреплён совместимый
+   SDK/API1.45.2, semconv0.66b2; warnings/checks не отключались.
+2. Scope ContextVar token нельзя переносить через sync FastAPI dependency yield:
+   teardown может выполняться в другой Context. API request context принадлежит
+   middleware, verified scope записывается после auth; worker sync guard reset
+   остаётся локальным. Отдельно очищается прежний project attr при workspace-only
+   scope, в том числе из span exporter. Generic HTTP500 outcome typed отдельно.
+3. Исправлены format/import/strict typing issues, timer closure/socket close race,
+   closed capture stream в metrics exporter; exporter использует stable stderr и
+   sanitized JSON, не пишет traceback/exception body.
+4. Первый online audit: 1 critical / 2 high / 1 low — cross-spawn7.0.6 и
+   minimatch11.0.9. Advisory GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh,
+   GHSA-w3gc-668g-rf8f, GHSA-3924-r96c-gp9w. Только совместимый transitive update:
+   cross-spawn7.1.2, minimatch11.0.11/5.1.9; повтор audit нулевой, ignore нет.
+5. Focused backup initially failed: Docker default context вместо local Colima.
+   Явный platform context без глобального switch исправил dump/restore; focused
+   drill PASS 1.46s, затем full47/0. HTTPError response fixture закрывается явно.
+6. Первый expanded e2e: 13 PASS / 1 FAIL — неверный XSS probe использовал trusted
+   CDP-inserted dynamic script (strict-dynamic намеренно наследует доверие).
+   Корректный untrusted inline event handler вызывает securitypolicyviolation и
+   не исполняется; nonce/hydration сохраняются; итог14/14 PASS. CSP не ослаблена.
+7. Часть escalated tool calls долго не возвращала output; их result не выдавался
+   за PASS. Реальные make/tests затем выполнены штатно. Sandbox запрещает Python/
+   git runtime; проверки выполняются с разрешённым запуском вне песочницы.
+8. Уточнён audit scope по актуальному pnpm-workspace: codegen — отдельный пакет
+   TypeScript5, но lockfile общий. Повторный запрос из tools/openapi исключён;
+   root audit сканирует весь workspace lock, включая codegen. Отдельного
+   codegen lockfile нет; docs исправлены, покрытие не сужалось.
+9. Новые transport errors явно внесены в OpenAPI и generated client, хотя новых
+   business endpoints нет; DB schema остаётся без изменений.
+
+Официальные источники сверены: [OWASP SSRF](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html),
+[OTel instrumentation](https://opentelemetry.io/docs/languages/python/instrumentation/),
+[SDK1.45.2](https://pypi.org/project/opentelemetry-sdk/1.45.2/),
+[S3 conditional PUT](https://docs.aws.amazon.com/boto3/latest/reference/services/s3/bucket/put_object.html),
+[PostgreSQL dump](https://www.postgresql.org/docs/17/backup-dump.html),
+[AES-GCM](https://cryptography.io/en/latest/hazmat/primitives/aead/),
+[OSV API](https://google.github.io/osv.dev/api/), [pnpm update](https://pnpm.io/cli/update).
+Next headers/CSP/proxy API сверены с установленными docs16.4.6 до изменения.
+
+Ограничения: local baseline, не production security certification/penetration test.
+Нет live sites/providers/CMS/JS renderer; будущие approval/AI/browser gates не
+считаются пройденными. RPO24h/RTO4h на реальном объёме, daily off-host backups,
+KMS/rotation, external collector/alerts/log retention — до production/T35.
+ObjectRef durable persistence/retention workflows — профильные T06/T18/T35;
+выданный signed URL работает до expiry. Source secret scan не сканирует всю Git
+history/произвольную энтропию. Credentials/volumes сохранены, merge/deploy нет.
+T06 не начат; T05 остаётся IN_PROGRESS до завершения полного gate/CI.
+
 ## 5. Этапы реализации и условия перехода
 
 Оценки взяты из [ROADMAP.md](./ROADMAP.md): для одного опытного разработчика с Codex, без календарных обязательств. Последовательный диапазон — 17–31 неделя; уточнять после T00 и первых измерений. Возможность независимых ветвей ниже описывает зависимости, а не поручение запускать несколько агентов.
@@ -1254,7 +1360,7 @@ quote UI и прочие будущие SEO flows относятся к T09+. T0
 
 После каждого Txx обновлять шаблон статуса в [TASKS.md](./TASKS.md): status, owner, даты, acceptance evidence, измененные файлы, ограничения и следующая зависимость. При незакрытой обязательной приемке задача остается IN_PROGRESS или BLOCKED с объяснением; готовность отдельных частей не равна DONE.
 
-**T00/T01/T02/T03/T04 — DONE, 08.12.2026.**
-Реализация, проверки, исправленные ошибки и ограничения T04 — 4.16.
-Следующий ID — **T05**, не начат. Production/live providers/CMS
-не подключались; PR #27 draft, merge/deploy не выполнялись.
+**T00–T04 — DONE. T05 — IN_PROGRESS, 09.12.2026.**
+Реализация, проверки, ошибки и ограничения T05 — 4.17. Следующий после приёмки
+ID — **T06**, не начат. Production/live providers/CMS не подключались;
+merge/deploy не выполнялись.

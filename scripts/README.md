@@ -40,3 +40,12 @@ Compose/probe setup; `--no-infra` используется Playwright с под�
 Compose/volumes после остановки supervisor сохраняются. Это local dev supervisor, не T02 job engine.
 [check_local_stopped.py](./check_local_stopped.py) проверяет worker PID и порты после
 e2e, ничего не останавливает и дает nonzero при неполном teardown.
+
+T05: `python -m scripts.scan_secrets` (offline working-tree scan) и
+`python -m scripts.audit_dependencies` (explicit OSV/npm package metadata network)
+используются Make/CI, выводят только sanitized result codes и advisory IDs/counts.
+Backup primitives [backup_drill.py](./backup_drill.py) не являются production CLI:
+принимают только generated UUID test DBs, используются integration fixture,
+не умеют restore application DB. Docker context выбран явно для macOS/Ubuntu;
+pg_dump/restore не передаёт credentials в argv. AES key живёт только в RAM fixture,
+archive private0600 удаляется вместе со своим temporary directory.

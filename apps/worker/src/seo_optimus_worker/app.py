@@ -7,6 +7,7 @@ from uuid import UUID
 from celery import Celery
 
 from seo_optimus_backend.local import BOOTSTRAP_QUEUE, LocalServices
+from seo_optimus_backend.telemetry import Operation, correlation, telemetry
 
 
 def create_celery(settings: LocalServices | None = None) -> Celery:
@@ -51,7 +52,9 @@ def create_celery(settings: LocalServices | None = None) -> Celery:
         from seo_optimus_backend.jobs.runtime import control_engine, execute
 
         try:
-            execute(UUID(job_id), local_engine(), control_engine())
+            identifier = UUID(job_id)
+            with correlation(job_id=identifier), telemetry().observe(Operation.JOB):
+                execute(identifier, local_engine(), control_engine())
         except Exception:
             # SQL state remains recoverable; never let Celery log raw DB errors.
             logging.getLogger(__name__).warning("JOB_EXECUTION_FAILED")

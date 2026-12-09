@@ -131,3 +131,60 @@ job data; смена project abort-ит старые запросы. SSE/poll р
 cursor, payload другого job/schema отклоняется. Тема хранится отдельной HttpOnly
 Strict cookie; localStorage не используется. Production TLS/session hardening,
 общие security headers и rate limits остаются staging/T05 gates.
+
+## T05 — реализованный local baseline (09.12.2026)
+
+[Safe fetch](./packages/backend/src/seo_optimus_backend/safe_fetch.py): только GET
+HTTP(S), стандартные соответствующие порты, exact canonical hostname allowlist.
+Userinfo/fragment/control/backslash/IP encodings/special hostnames запрещены.
+A+AAAA bounded DNS проверяет все адреса; non-global, mapped/transition/NAT64,
+site-local IPv6 блокируются. TCP соединяется с числовым проверенным IP, peer
+сверяется; default TLS context проверяет сертификат/SNI исходного hostname.
+Каждый redirect заново проверяет scope/DNS, HTTPS downgrade запрещён; максимум
+5 redirect. Max body default 2 MiB (policy <=10 MiB), compressed encoding
+отклоняется, auto decompression отсутствует. Socket timeout и watchdog закрывают
+медленный HTTP response; DNS имеет отдельные bounded limits. Нет proxy/cookies/
+auth/авторетраев. Это транспорт для T06, не обход robots. Playwright/network
+WebSocket adapter отсутствует: JS остаётся выключен до T07 egress isolation.
+
+[Scoped storage](./packages/backend/src/seo_optimus_backend/storage.py) использует
+только private local Garage bucket и server-generated workspace/project prefix.
+Каждая операция снова проверяет Repository/RLS; чужой ref не изменяет scope.
+EDIT нужен для prepare/put; READ для readback/sign. Ref с schema/kind/UUID/
+SHA256/size/expiry сохраняет caller до IO; max10 MiB, retention default30/max90d.
+If-None-Match предотвращает overwrite; known412 только readback, неизвестный PUT
+исход не пересылается автоматически. Checksum и stored metadata проверяются
+перед read/sign; forged expiry, expired ref, viewer write и revoked membership
+отклоняются. Signed GET TTL <=300 s, attachment/octet-stream. Это небиллинговый
+внутренний local artifact store, не платный provider/CMS write; live S3 не подключён.
+Ref durability/retention deletion jobs — профильные T06/T18/T35 flows; без них
+не добавлять user upload endpoint. Уже выданная ссылка действует до expiry.
+
+[Telemetry](./packages/backend/src/seo_optimus_backend/telemetry.py): ручной OTel
+SDK 1.45.2, explicit resource, UUID-only correlation; raw body/query/header/URL/
+exception не принимаются. Audit action allowlist + append-only SQL audit из T01;
+лог audit.intent не утверждает commit. API/worker traces и operation count/duration,
+HTTP status classes; metric labels не содержат tenant/actor IDs. JSON logs/spans
+и periodic metrics идут в private local supervisor logs, remote exporter и public
+metrics API отсутствуют. Span ring bounded256. Tokens ContextVar не переносятся
+через FastAPI sync dependency yield; API middleware владеет request context.
+Uvicorn access log выключен; generic/SQL/validation errors санитизированы.
+Nonce CSP, request limits и Origin checks проверяются security/e2e suites.
+
+`make secret-scan` проверяет tracked/untracked nonignored source: private keys,
+AWS/GitHub/JWT/provider/Google key patterns и actual local credential values,
+выводит только path/code. Это working-tree scan, не полный history/entropy audit.
+`make audit-dependencies` отдельно обращается к OSV и npm audit только с public
+locked package metadata (Python + workspace Node lock, включая codegen); любой advisory или
+недоступная/неполная проверка блокирует gate. В CI оба gates обязательны.
+Уязвимые transitive dev cross-spawn/minimatch обновлены; security ignore не добавлены.
+
+[Dev restore drill](./scripts/backup_drill.py) принимает только UUID disposable DB
+names; pg_dump/pg_restore внутри pinned local PostgreSQL, отдельный test target,
+AES-GCM archive0600 и временный RAM key. Проверяются tamper rejection, SQL/project/
+job/idempotency/RLS restore и восстановление собственного synthetic S3 object.
+Runtime не получает operator/backup keys; production DB/foreign objects не трогаются.
+Это не production RPO24h/RTO4h/HA proof: daily encrypted off-host schedule,
+KMS/key custody, alert delivery и полноразмерный restore — до production/T35.
+Full CMS/approval/AI/JS security acceptance остаётся задачам реализуемых функций;
+в текущем baseline publish/arbitrary fetch routes и CMS job types отсутствуют.

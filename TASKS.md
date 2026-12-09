@@ -1,6 +1,6 @@
 # Backlog разработки SEO Optimus AI
 
-Версия 1.1 | Обновление 08.12.2026: T00/T01/T02/T03/T04 DONE (local acceptance и remote CI PASS), T05–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
+Версия 1.1 | Обновление 09.12.2026: T00–T04 DONE, T05 IN_PROGRESS, T06–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
 
 ## R0 — Foundation
 | ID | Задача / размер | Depends | Deliverable и acceptance |
@@ -117,6 +117,27 @@
   date/notifications скрыты. Full audit/quote/issue/resume UI — T09+, production
   auth/TLS/общая security baseline — staging/T05; axe не полная WCAG certification.
 - **Next dependency:** T05 (TODO), не начат.
+
+### Статус T05 — 09.12.2026
+
+- **Status:** IN_PROGRESS, Codex. Security/observability baseline;
+  план и evidence — [Plan 4.17](./Plan.md#417-t05--security-и-observability-baseline).
+- **Scope:** safe GET/DNS/IP/TLS/redirect/limits; project-scoped private S3 refs,
+  conditional immutable PUT/readback/sign; metadata-only audit/OTel, API limits/
+  headers/Origin и nonce CSP; offline source scan + online OSV/npm workspace-lock audit;
+  encrypted disposable DB/object restore drill. Общие transport Problem responses
+  согласованы в OpenAPI/client; DB migration N/A.
+- **Local evidence:** `make check` PASS (123 unit / 54 Node / 53 security /
+  1 load, lint/types/build/drift/secret scan), 47 integration / 0 skipped
+  with recreate (56.82s), 14 Chromium e2e (48.6s), LOCAL_APPS_STOPPED;
+  audit advisory IDs=[] / all Node severity counts=0. Remote CI pending.
+- **Fixed:** SDK/FastAPI warning compatibility, ContextVar sync yield/reset,
+  export stream/type issues; cross-spawn/minimatch critical/high/low advisories;
+  Docker context in backup fixture; corrected CSP attack probe, no weakened CSP.
+- **Limitations:** local-only baseline; JS/live/paid/CMS не включены. Durable
+  artifact workflow/retention и production backup/KMS/RPO/RTO/collector/alerts,
+  full future approval/AI/JS security gates — соответствующие T06+/T35 tasks.
+- **Next dependency:** T06 (TODO), только после приёмки T05.
 
 ## R1 — MVP analytics
 | ID | Задача / размер | Depends | Deliverable и acceptance |

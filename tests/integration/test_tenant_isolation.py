@@ -7,6 +7,8 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import monotonic
 from uuid import UUID, uuid4
 
 import psycopg
@@ -15,6 +17,7 @@ from alembic import command
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from psycopg import sql
+from scripts.backup_drill import dump, restore, seal, unseal
 from scripts.migrate_local import migration_config, migration_connection
 from sqlalchemy import Engine, create_engine, insert, inspect, select, text
 from sqlalchemy.exc import DBAPIError
@@ -39,6 +42,13 @@ from seo_optimus_backend.jobs.service import (
     recover,
 )
 from seo_optimus_backend.local import APP_ROLE, CONTROL_ROLE, LocalServices
+from seo_optimus_backend.storage import (
+    BUCKET,
+    Kind,
+    ScopedStorage,
+    StorageError,
+    local_s3,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 pytestmark = pytest.mark.skipif(
@@ -1097,3 +1107,223 @@ def test_jobs_concurrent_submission_cancel_checkpoint_and_recovery_limit(
             ).json()["code"]
             == "JOB_QUOTA_EXCEEDED"
         )
+
+
+def test_private_objects_and_encrypted_disposable_restore(
+    identity_engine: Engine,
+) -> None:
+    """Real S3 + dump/restore, with no application DB or foreign object deletion."""
+    from cryptography.exceptions import InvalidTag
+
+    from seo_optimus_backend.identity.auth import DevVerifier
+    from seo_optimus_backend.identity.repository import authorized_repository
+
+    started = monotonic()
+    settings = LocalServices(ROOT)
+    headers = auth("owner")
+    with client_for(identity_engine) as client:
+        created_workspace = client.post(
+            "/api/v1/workspaces", headers=headers, json=WORKSPACE
+        )
+        assert created_workspace.status_code == 201, created_workspace.text
+        workspace = created_workspace.json()["id"]
+        project = client.post(
+            f"/api/v1/workspaces/{workspace}/projects", headers=headers, json=PROJECT
+        ).json()["id"]
+        foreign = client.post(
+            f"/api/v1/workspaces/{workspace}/projects", headers=headers, json=PROJECT
+        ).json()["id"]
+        key = str(uuid4())
+        job = client.post(
+            f"/api/v1/projects/{project}/jobs",
+            headers={**headers, "Idempotency-Key": key},
+            json={"units": 5},
+        ).json()
+    principal = DevVerifier("synthetic-only-key-" + "x" * 64).verify(
+        headers["Authorization"].split(" ")[1]
+    )
+    s3 = local_s3(settings)
+    ref = None
+    object_key = ""
+    destination = "seo_optimus_restore_test_" + uuid4().hex
+    restored_engine: Engine | None = None
+    with psycopg.connect(
+        host="127.0.0.1",
+        port=settings.config.postgres_port,
+        dbname="postgres",
+        user="postgres",
+        password=settings.operator_password_for_setup(),
+        autocommit=True,
+    ) as admin:
+        try:
+            with authorized_repository(identity_engine, principal, uuid4()) as repo:
+                storage = ScopedStorage(repo, UUID(project), s3)
+                ref = storage.prepare(
+                    uuid4(), Kind.BACKUP, b"synthetic object backup content"
+                )
+                storage.put(ref, b"synthetic object backup content")
+                object_key = storage.key(ref)
+                storage.put(
+                    ref, b"synthetic object backup content"
+                )  # Conditional replay; no overwrite.
+                with pytest.raises(AccessError):
+                    ScopedStorage(repo, UUID(foreign), s3).readback(ref)
+                forged = ref.model_copy(
+                    update={"expires_at": ref.expires_at + timedelta(days=1)}
+                )
+                with pytest.raises(StorageError, match="STORAGE_CHECKSUM_MISMATCH"):
+                    storage.signed_read(forged)
+                with pytest.raises(StorageError, match="STORAGE_LINK_INVALID"):
+                    storage.signed_read(ref, ttl=301)
+                url = storage.signed_read(ref, ttl=10)
+                from urllib.request import urlopen
+
+                with urlopen(url, timeout=3) as response:
+                    assert response.read() == b"synthetic object backup content"
+                    assert (
+                        response.headers["Content-Type"] == "application/octet-stream"
+                    )
+                    assert response.headers["Content-Disposition"] == "attachment"
+                # Anonymous exact object URL cannot read the private object.
+                from urllib.error import HTTPError
+
+                with pytest.raises(HTTPError) as error:
+                    urlopen(url.split("?")[0], timeout=3)
+                assert error.value.code == 403
+                error.value.close()
+                original_object = storage.readback(ref)
+                expired = ref.model_copy(
+                    update={"expires_at": datetime.now(UTC) - timedelta(seconds=1)}
+                )
+                with pytest.raises(StorageError, match="STORAGE_EXPIRED"):
+                    storage.readback(expired)
+            with client_for(identity_engine) as client:
+                viewer = client.get("/api/v1/me", headers=auth("colleague")).json()[
+                    "id"
+                ]
+                assert (
+                    client.put(
+                        f"/api/v1/workspaces/{workspace}/members",
+                        headers=headers,
+                        json={"user_id": viewer, "role": "viewer"},
+                    ).status_code
+                    == 200
+                )
+                assert (
+                    client.put(
+                        f"/api/v1/projects/{project}/members",
+                        headers=headers,
+                        json={"user_id": viewer},
+                    ).status_code
+                    == 204
+                )
+                viewer_principal = DevVerifier("synthetic-only-key-" + "x" * 64).verify(
+                    auth("colleague")["Authorization"].split(" ")[1]
+                )
+                with authorized_repository(
+                    identity_engine, viewer_principal, uuid4()
+                ) as repo:
+                    viewer_storage = ScopedStorage(repo, UUID(project), s3)
+                    assert viewer_storage.readback(ref) == original_object
+                    with pytest.raises(AccessError) as denied:
+                        viewer_storage.prepare(uuid4(), Kind.RAW, b"synthetic")
+                    assert denied.value.status == 403
+                client.put(
+                    f"/api/v1/workspaces/{workspace}/members",
+                    headers=headers,
+                    json={"user_id": viewer, "role": "viewer", "status": "disabled"},
+                )
+                with authorized_repository(
+                    identity_engine, viewer_principal, uuid4()
+                ) as repo:
+                    with pytest.raises(AccessError):
+                        ScopedStorage(repo, UUID(project), s3).signed_read(ref)
+            with identity_engine.connect() as connection:
+                source = str(
+                    connection.execute(text("SELECT current_database()")).scalar_one()
+                )
+            original_dump = dump(source)
+            with TemporaryDirectory(prefix="seo-encrypted-drill-") as temporary:
+                archive = Path(temporary) / "backup.aesgcm"
+                encryption_key = seal(archive, original_dump, original_object)
+                assert archive.stat().st_mode & 0o777 == 0o600
+                assert original_object not in archive.read_bytes()
+                restored_dump, restored_object = unseal(archive, encryption_key)
+                assert (
+                    restored_dump == original_dump
+                    and restored_object == original_object
+                )
+                altered = bytearray(archive.read_bytes())
+                altered[-1] ^= 1
+                archive.write_bytes(altered)
+                with pytest.raises(InvalidTag):
+                    unseal(archive, encryption_key)
+            admin.execute(
+                sql.SQL("CREATE DATABASE {} TEMPLATE template0").format(
+                    sql.Identifier(destination)
+                )
+            )
+            restore(destination, restored_dump)
+
+            def connect_restored() -> psycopg.Connection[tuple[object, ...]]:
+                return psycopg.connect(
+                    host="127.0.0.1",
+                    port=settings.config.postgres_port,
+                    dbname=destination,
+                    user=APP_ROLE,
+                    password=settings.app_password(),
+                    connect_timeout=2,
+                )
+
+            restored_engine = create_engine(
+                "postgresql+psycopg://", creator=connect_restored, hide_parameters=True
+            )
+            with client_for(restored_engine) as client:
+                assert (
+                    client.get(f"/api/v1/projects/{project}", headers=headers).json()[
+                        "primary_url"
+                    ]
+                    == PROJECT["primary_url"]
+                )
+                assert (
+                    client.get(
+                        f"/api/v1/projects/{project}/jobs/{job['id']}", headers=headers
+                    ).json()["status"]
+                    == "queued"
+                )
+                assert (
+                    client.post(
+                        f"/api/v1/projects/{project}/jobs",
+                        headers={**headers, "Idempotency-Key": key},
+                        json={"units": 5},
+                    ).json()["id"]
+                    == job["id"]
+                )
+                assert (
+                    client.get(
+                        f"/api/v1/projects/{project}", headers=auth("colleague")
+                    ).status_code
+                    == 404
+                )
+            # Lose only this fixture's object, then recover the encrypted backup.
+            s3.delete_object(Bucket=BUCKET, Key=object_key)
+            with authorized_repository(restored_engine, principal, uuid4()) as repo:
+                storage = ScopedStorage(repo, UUID(project), s3)
+                with pytest.raises(StorageError):
+                    storage.readback(ref)
+                storage.put(ref, restored_object)
+                assert storage.readback(ref) == original_object
+            assert (
+                monotonic() - started < 240
+            )  # Synthetic drill guard, not production RTO proof.
+        finally:
+            if object_key:
+                s3.delete_object(Bucket=BUCKET, Key=object_key)
+            s3.close()
+            if restored_engine:
+                restored_engine.dispose()
+            admin.execute(
+                sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(
+                    sql.Identifier(destination)
+                )
+            )
