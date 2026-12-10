@@ -185,7 +185,7 @@
             "title": "Deadline At"
           },
           "limits": {
-            "$ref": "#/components/schemas/Limits"
+            "$ref": "#/components/schemas/seo_optimus_backend__crawl__schemas__Limits"
           },
           "mode": {
             "default": "full",
@@ -288,7 +288,7 @@
             "type": "string"
           },
           "limits": {
-            "$ref": "#/components/schemas/Limits"
+            "$ref": "#/components/schemas/seo_optimus_backend__crawl__schemas__Limits"
           },
           "mode": {
             "enum": [
@@ -489,6 +489,177 @@
         "title": "DomainOut",
         "type": "object"
       },
+      "EnrichInput": {
+        "additionalProperties": false,
+        "properties": {
+          "crawl_run_id": {
+            "format": "uuid",
+            "title": "Crawl Run Id",
+            "type": "string"
+          },
+          "deadline_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline At"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/seo_optimus_backend__enrichment__schemas__Limits"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "strategy": {
+            "default": "mobile",
+            "enum": [
+              "mobile",
+              "desktop"
+            ],
+            "title": "Strategy",
+            "type": "string"
+          },
+          "type": {
+            "const": "crawl.enrich",
+            "default": "crawl.enrich",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "crawl_run_id"
+        ],
+        "title": "EnrichInput",
+        "type": "object"
+      },
+      "EnrichOut": {
+        "additionalProperties": false,
+        "properties": {
+          "candidates": {
+            "title": "Candidates",
+            "type": "integer"
+          },
+          "crawl_run_id": {
+            "format": "uuid",
+            "title": "Crawl Run Id",
+            "type": "string"
+          },
+          "deferred": {
+            "title": "Deferred",
+            "type": "integer"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/seo_optimus_backend__enrichment__schemas__Limits"
+          },
+          "partial": {
+            "title": "Partial",
+            "type": "integer"
+          },
+          "processed": {
+            "title": "Processed",
+            "type": "integer"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "sampled": {
+            "const": true,
+            "default": true,
+            "title": "Sampled",
+            "type": "boolean"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "selected": {
+            "title": "Selected",
+            "type": "integer"
+          },
+          "selection_version": {
+            "const": "t07-v1",
+            "default": "t07-v1",
+            "title": "Selection Version",
+            "type": "string"
+          },
+          "source_complete": {
+            "title": "Source Complete",
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "strategy": {
+            "enum": [
+              "mobile",
+              "desktop"
+            ],
+            "title": "Strategy",
+            "type": "string"
+          },
+          "succeeded": {
+            "title": "Succeeded",
+            "type": "integer"
+          },
+          "synthetic": {
+            "const": true,
+            "default": true,
+            "title": "Synthetic",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "crawl_run_id",
+          "status",
+          "source_complete",
+          "candidates",
+          "selected",
+          "processed",
+          "succeeded",
+          "partial",
+          "failed",
+          "deferred",
+          "limits",
+          "strategy",
+          "error_code"
+        ],
+        "title": "EnrichOut",
+        "type": "object"
+      },
       "EventOut": {
         "additionalProperties": false,
         "properties": {
@@ -615,7 +786,7 @@
             "title": "Reason"
           },
           "state": {
-            "$ref": "#/components/schemas/State"
+            "$ref": "#/components/schemas/seo_optimus_backend__crawl__schemas__State"
           },
           "status_code": {
             "anyOf": [
@@ -645,6 +816,93 @@
           "fetched_at"
         ],
         "title": "FrontierOut",
+        "type": "object"
+      },
+      "ItemOut": {
+        "additionalProperties": false,
+        "properties": {
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/Method"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "raw_available": {
+            "title": "Raw Available",
+            "type": "boolean"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "source_snapshot_id": {
+            "format": "uuid",
+            "title": "Source Snapshot Id",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/seo_optimus_backend__enrichment__schemas__State"
+          },
+          "template": {
+            "title": "Template",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source_snapshot_id",
+          "method",
+          "state",
+          "url",
+          "template",
+          "reason",
+          "error_code",
+          "observed_at",
+          "result",
+          "raw_available"
+        ],
+        "title": "ItemOut",
         "type": "object"
       },
       "JobOut": {
@@ -828,7 +1086,8 @@
         "enum": [
           "system.checkpoint",
           "provider.fixture",
-          "crawl.html"
+          "crawl.html",
+          "crawl.enrich"
         ],
         "title": "JobType",
         "type": "string"
@@ -919,41 +1178,6 @@
           "units"
         ],
         "title": "LedgerOut",
-        "type": "object"
-      },
-      "Limits": {
-        "additionalProperties": false,
-        "properties": {
-          "max_bytes": {
-            "default": 67108864,
-            "maximum": 536870912.0,
-            "minimum": 1024.0,
-            "title": "Max Bytes",
-            "type": "integer"
-          },
-          "max_depth": {
-            "default": 20,
-            "maximum": 100.0,
-            "minimum": 0.0,
-            "title": "Max Depth",
-            "type": "integer"
-          },
-          "max_documents": {
-            "default": 100,
-            "maximum": 1000.0,
-            "minimum": 1.0,
-            "title": "Max Documents",
-            "type": "integer"
-          },
-          "max_urls": {
-            "default": 5000,
-            "maximum": 50000.0,
-            "minimum": 1.0,
-            "title": "Max Urls",
-            "type": "integer"
-          }
-        },
-        "title": "Limits",
         "type": "object"
       },
       "Liveness": {
@@ -1199,6 +1423,14 @@
         "title": "MemberOut",
         "type": "object"
       },
+      "Method": {
+        "enum": [
+          "js",
+          "psi"
+        ],
+        "title": "Method",
+        "type": "string"
+      },
       "Mode": {
         "enum": [
           "synthetic"
@@ -1339,6 +1571,36 @@
           "next_cursor"
         ],
         "title": "Page[FrontierOut]",
+        "type": "object"
+      },
+      "Page_ItemOut_": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[ItemOut]",
         "type": "object"
       },
       "Page_JobOut_": {
@@ -1697,7 +1959,8 @@
             "enum": [
               "checkpoint",
               "provider",
-              "crawl"
+              "crawl",
+              "enrichment"
             ],
             "title": "Stage",
             "type": "string"
@@ -2120,7 +2383,7 @@
             "title": "Deadline At"
           },
           "limits": {
-            "$ref": "#/components/schemas/Limits"
+            "$ref": "#/components/schemas/seo_optimus_backend__crawl__schemas__Limits"
           }
         },
         "required": [
@@ -2312,17 +2575,6 @@
         "title": "Source",
         "type": "string"
       },
-      "State": {
-        "enum": [
-          "queued",
-          "done",
-          "blocked",
-          "failed",
-          "deferred"
-        ],
-        "title": "State",
-        "type": "string"
-      },
       "Token": {
         "additionalProperties": false,
         "properties": {
@@ -2508,6 +2760,100 @@
         ],
         "title": "WorkspaceOut",
         "type": "object"
+      },
+      "seo_optimus_backend__crawl__schemas__Limits": {
+        "additionalProperties": false,
+        "properties": {
+          "max_bytes": {
+            "default": 67108864,
+            "maximum": 536870912.0,
+            "minimum": 1024.0,
+            "title": "Max Bytes",
+            "type": "integer"
+          },
+          "max_depth": {
+            "default": 20,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Max Depth",
+            "type": "integer"
+          },
+          "max_documents": {
+            "default": 100,
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Max Documents",
+            "type": "integer"
+          },
+          "max_urls": {
+            "default": 5000,
+            "maximum": 50000.0,
+            "minimum": 1.0,
+            "title": "Max Urls",
+            "type": "integer"
+          }
+        },
+        "title": "Limits",
+        "type": "object"
+      },
+      "seo_optimus_backend__crawl__schemas__State": {
+        "enum": [
+          "queued",
+          "done",
+          "blocked",
+          "failed",
+          "deferred"
+        ],
+        "title": "State",
+        "type": "string"
+      },
+      "seo_optimus_backend__enrichment__schemas__Limits": {
+        "additionalProperties": false,
+        "properties": {
+          "max_js_pages": {
+            "default": 100,
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Max Js Pages",
+            "type": "integer"
+          },
+          "max_psi_samples": {
+            "default": 20,
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Max Psi Samples",
+            "type": "integer"
+          },
+          "page_timeout_ms": {
+            "default": 5000,
+            "maximum": 10000.0,
+            "minimum": 500.0,
+            "title": "Page Timeout Ms",
+            "type": "integer"
+          },
+          "settle_ms": {
+            "default": 300,
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Settle Ms",
+            "type": "integer"
+          }
+        },
+        "title": "Limits",
+        "type": "object"
+      },
+      "seo_optimus_backend__enrichment__schemas__State": {
+        "enum": [
+          "queued",
+          "prepared",
+          "sending",
+          "succeeded",
+          "partial",
+          "failed",
+          "deferred"
+        ],
+        "title": "State",
+        "type": "string"
       }
     },
     "securitySchemes": {
@@ -5669,6 +6015,715 @@
         "summary": "Verify Domain"
       }
     },
+    "/api/v1/projects/{project_id}/enrichments": {
+      "post": {
+        "operationId": "createEnrichment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrichInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "414": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "URI Too Long"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create"
+      }
+    },
+    "/api/v1/projects/{project_id}/enrichments/{enrichment_id}": {
+      "get": {
+        "operationId": "getEnrichment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "enrichment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Enrichment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrichOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "414": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "URI Too Long"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read"
+      }
+    },
+    "/api/v1/projects/{project_id}/enrichments/{enrichment_id}/items": {
+      "get": {
+        "operationId": "enrichmentItems",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "enrichment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Enrichment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ItemOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "414": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "URI Too Long"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Items"
+      }
+    },
+    "/api/v1/projects/{project_id}/enrichments/{enrichment_id}/items/{item_id}/raw-link": {
+      "post": {
+        "operationId": "enrichmentRawLink",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "enrichment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Enrichment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RawLink"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "414": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "URI Too Long"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Raw"
+      }
+    },
     "/api/v1/projects/{project_id}/jobs": {
       "get": {
         "operationId": "listJobs",
@@ -5915,6 +6970,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/CrawlInput"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EnrichInput"
                   }
                 ],
                 "title": "Data"

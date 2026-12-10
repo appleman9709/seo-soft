@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import func, select, text
 
 from seo_optimus_backend.crawl.schemas import CrawlInput
+from seo_optimus_backend.enrichment.schemas import EnrichInput
 from seo_optimus_backend.identity.repository import AccessError, Repository
 from seo_optimus_backend.identity.schemas import Permission
 from seo_optimus_backend.jobs.models import Job, JobEvent, JobStep, Outbox, Schedule
@@ -171,6 +172,12 @@ def submit(
         from seo_optimus_backend.crawl.service import initialize
 
         initialize(repo, job, data)
+    if isinstance(data, EnrichInput):
+        from seo_optimus_backend.enrichment.service import (
+            initialize as initialize_enrichment,
+        )
+
+        initialize_enrichment(repo, job, data)
     repo.session.add(
         JobStep(
             workspace_id=project.workspace_id,
@@ -180,6 +187,8 @@ def submit(
             if isinstance(data, ProviderJobInput)
             else "crawl"
             if isinstance(data, CrawlInput)
+            else "enrichment"
+            if isinstance(data, EnrichInput)
             else "checkpoint",
             status=JobStatus.QUEUED,
             input_hash=digest,
@@ -209,10 +218,12 @@ def snapshot(job: Job, repo: Repository | None = None) -> JobOut:
             if isinstance(data, ProviderJobInput)
             else "crawl"
             if isinstance(data, CrawlInput)
+            else "enrichment"
+            if isinstance(data, EnrichInput)
             else "checkpoint",
             processed=job.processed,
             discovered=int((job.result_ref or {}).get("discovered", 0))
-            if isinstance(data, CrawlInput)
+            if isinstance(data, (CrawlInput, EnrichInput))
             else data.units,
             elapsed_seconds=elapsed,
         ),
@@ -275,7 +286,11 @@ def claim(repo: Repository, job: Job) -> UUID | None:
             repo,
             job,
             JobStatus.PARTIAL,
-            "CRAWL_DEADLINE" if job.type == JobType.CRAWL else "JOB_DEADLINE",
+            "CRAWL_DEADLINE"
+            if job.type == JobType.CRAWL
+            else "ENRICH_DEADLINE"
+            if job.type == JobType.ENRICH
+            else "JOB_DEADLINE",
         )
         return None
     data = job_input.validate_python(job.payload)

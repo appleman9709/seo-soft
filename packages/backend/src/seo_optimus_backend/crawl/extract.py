@@ -38,12 +38,15 @@ class HTML(HTMLParser):
         self.anchor_text: list[str] = []
         self.limited = False
         self.nodes = 0
+        self.script_count = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.nodes += 1
         if self.nodes > 50000 or len(self.stack) >= 256:
             raise FetchError("CRAWL_HTML_LIMIT")
         values = dict(attrs)
+        if tag == "script":
+            self.script_count += 1
         href = values.get("href")
         if href is not None and len(href) > 8192:
             # Never turn a truncated URL into a different fetch target.
@@ -196,6 +199,7 @@ def html(
         "title": clean(" ".join(parser.title), 4000) or None,
         "description": parser.description,
         "language": parser.language,
+        "script_count": parser.script_count,
         "base": parser.base,
         "canonicals": parser.canonicals[:100],
         "robots": parser.robots[:100],

@@ -271,3 +271,29 @@ limits дают partial. Continuation создаёт новый run, насле�
 До подтверждённого сайта/нагрузки T13 admission только source=synthetic на закрытом
 fixture; public transport реализован, public admission закрыт. T07/T08/T09/T13
 browser/PSI/rules/UI/500-5000 benchmarks не считаются пройденными.
+
+## T07 — offline isolated renderer and sampled PSI
+
+[Enrichment](./packages/backend/src/seo_optimus_backend/enrichment/) creates a separate
+job/run over exact raw snapshot IDs. Deterministic selection/reasons/caps are durable;
+one delivery processes one item and rechecks actor/project membership and lease.
+Rendered/PSI observations and diffs live in enrichment items; T06 reports stay immutable.
+Linked retry reuses success and uncertain raw refs; unknown PUT is readback-only.
+
+Playwright1.65.1 matches the existing toolchain; official noble multiarch base digest
+pinned, minimal npm lock/ci --ignore-scripts. Explicit make renderer-build checks
+non-root Chromium sandbox/network-none capability; no host-browser fallback. Runtime
+uses an image ID bound to source fingerprint, fresh container/page, read-only FS,
+no network/host mounts/credentials, CPU/RAM/PID/tmpfs/time bounds.
+Seccomp is official1.65.1 profile plus chroot inside user namespace, necessary with
+cap-drop ALL; no SYS_ADMIN/privileged/host networking.
+
+This is explicitly offline synthetic replay: only server-bound exact document/assets
+can be fulfilled. Unknown resources/navigation/frames/popups/downloads/WS fail closed;
+service workers are blocked. Capture is bounded, not a complete application lifecycle.
+Public resource relay/header fidelity requires consent + robots/rate/pinned transport
+acceptance before live T13; public browsing is not claimed.
+PSI async read protocol + strict lab/field parser has a closed synthetic implementation,
+no Google calls/API key/charge. Live/paid registration must use T03 quote/reservation/
+receipt/privacy gates. URL/origin field observations stay separate from lab; missing
+CrUX null, no site-wide CWV verdict. Rules/audit UX remain T08/T09.

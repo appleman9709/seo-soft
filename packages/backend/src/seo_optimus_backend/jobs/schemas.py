@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import Field, TypeAdapter, field_validator
 
 from seo_optimus_backend.crawl.schemas import CrawlInput
+from seo_optimus_backend.enrichment.schemas import EnrichInput
 from seo_optimus_backend.identity.schemas import Wire
 from seo_optimus_backend.jobs.states import JobStatus as JobStatus
 from seo_optimus_backend.usage.contracts import CostOut, ProviderRequest
@@ -17,6 +18,7 @@ class JobType(StrEnum):
     CHECKPOINT = "system.checkpoint"
     PROVIDER = "provider.fixture"
     CRAWL = "crawl.html"
+    ENRICH = "crawl.enrich"
 
 
 TERMINAL = frozenset(
@@ -67,12 +69,12 @@ class ProviderJobInput(Wire):
         return self.request.units
 
 
-JobInput = CheckpointInput | ProviderJobInput | CrawlInput
+JobInput = CheckpointInput | ProviderJobInput | CrawlInput | EnrichInput
 job_input = TypeAdapter(JobInput)
 
 
 class Progress(Wire):
-    stage: Literal["checkpoint", "provider", "crawl"] = "checkpoint"
+    stage: Literal["checkpoint", "provider", "crawl", "enrichment"] = "checkpoint"
     processed: int
     discovered: int
     elapsed_seconds: float

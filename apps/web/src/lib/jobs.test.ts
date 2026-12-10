@@ -12,6 +12,10 @@ await test("synthetic HTML crawl uses persisted discovery without inventing ETA 
   assert.equal(isJob({ ...fixture, type: "crawl.html", progress: { ...fixture.progress, stage: "crawl", processed: 1, discovered: 7 }, cost: null }, project), true);
   assert.equal(isJob({ ...fixture, type: "crawl.html", progress: { ...fixture.progress, stage: "crawl", processed: 8, discovered: 7 }, cost: null }, project), false);
 });
+await test("sampled JS/PSI job preserves explicit synthetic source and nullable cost", () => {
+  assert.equal(isJob({ ...fixture, type: "crawl.enrich", progress: { ...fixture.progress, stage: "enrichment", processed: 1, discovered: 8 }, cost: null }, project), true);
+  assert.equal(isJob({ ...fixture, type: "crawl.enrich", synthetic: false, progress: { ...fixture.progress, stage: "enrichment" } }, project), false);
+});
 await test("job boundary rejects foreign scope, unknown schemas and invented numeric truth", () => {
   assert.ok(isJob(fixture, project));
   for (const override of [{ project_id: id }, { schema_version: 2 }, { synthetic: false }, { status: "published" }, { created_at: "yesterday" }, { progress: { ...fixture.progress, processed: 3 } }, { cost: { ...fixture.cost, actual_usd: 0 } }, { cost: { ...fixture.cost, state: "made-up" } }]) assert.equal(isJob({ ...fixture, ...override }, project), false);

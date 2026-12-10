@@ -385,3 +385,36 @@ partial/failed/canceled only, limits не уменьшаются, source/mode/pr
 immutable. Unknown PUT только readback. POST /p/crawls/{id}/artifacts/{artifact_id}/link:
 READ recheck + ready checksum ref, signed attachment <=300s; foreign404,
 missing/expired raw503. Audit rules/issues/UX — T08/T09.
+
+### T07 — selective JS/PSI enrichment
+
+POST /p/enrichments (E, UUID Idempotency-Key) → 202 JobOut + Location:
+{crawl_run_id,limits?,strategy:mobile|desktop=mobile,deadline_at?:aware|null=null}.
+Job crawl.enrich, progress.stage=enrichment, synthetic=true, cost=null.
+No URL/host/project/credential/provider arguments. Parent must be terminal,
+same-project, source=synthetic. Live/paid PSI adapters are not registered.
+GET /p/enrichments/{id}: source_complete, sampled=true, selection_version=t07-v1,
+candidates/selected/processed/succeeded/partial/failed/deferred, limits/strategy/error.
+GET /p/enrichments/{id}/items: UUID cursor default50/max200; source_snapshot_id,
+method/state/url/template/reason/observed_at, nullable result/error_code/raw_available.
+Processed counts terminal dispositions including deferred; selected excludes deferred.
+POST /p/enrichments/{id}/items/{item_id}/raw-link (R): reauthorization/checksum,
+signed attachment <=300s; foreign404, missing/unknown/expired503.
+
+Limits: max_js_pages100/max200, max_psi_samples20/max50; quick parent effective20/5;
+zero/selection limit persists deferred items and partial. page_timeout_ms5000,
+range500–10000; settle_ms300/range0–1000. No overall deadline by default.
+JS reason: scripts, sparse (<30 words) or unknown raw content. PSI: first normalized
+URL per heuristic path template, numeric IDs collapsed, query ignored; explicit sample,
+not site-wide coverage. JS result stores rendered observations/links and raw/rendered
+diff. PSI stores lab separately from URL and origin field data, version/time/strategy/
+source=synthetic. Missing field data remain null, site_wide_cwv=null. Succeeded
+measurement does not mean SEO rule pass; missing lab/runtime error/timeout → partial/error.
+Original T06 report/snapshots/graph stay immutable. Job cancel/SSE/poll apply;
+generic retry creates a linked enrichment, inherits success and reconciles uncertain
+raw identity by readback only. Live/paid requires T03 admission before registration.
+Codes: ENRICH_SOURCE_NOT_TERMINAL, ENRICH_LIVE_DISABLED, ENRICH_SELECTION_LIMIT,
+ENRICH_DEADLINE, ENRICH_INCOMPLETE, ENRICH_ROBOTS_UNAVAILABLE, ENRICH_RAW_UNAVAILABLE,
+ENRICH_STORAGE_OUTCOME_UNKNOWN, JS_RENDERER_UNAVAILABLE, JS_TIMEOUT,
+JS_RESOURCE_BLOCKED, JS_SCRIPT_ERROR, PSI_TIMEOUT, PSI_MISSING_LAB,
+PSI_RUNTIME_ERROR, PSI_INVALID_RESPONSE. Audit rules/UI remain T08/T09.

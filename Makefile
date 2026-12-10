@@ -19,6 +19,7 @@ PYRUN = $(UV) run --locked --all-packages
 
 .PHONY: help setup dev infra-up migrate lint typecheck test test-integration test-e2e test-security test-load openapi openapi-check build browser-install check
 .PHONY: secret-scan audit-dependencies
+.PHONY: renderer-build
 
 help:
 	@printf '%s\n' 'setup: locked dependencies + safe local config (no services)' 'dev: Compose + web/API/worker; Ctrl+C stops owned apps' 'infra-up / migrate: local services / explicit bootstrap migration' 'lint / typecheck / test: offline source checks' 'test-integration: local DB/Redis/S3/runtime, includes dependency stop/recovery' 'browser-install / test-e2e: Chromium / real local browser smoke' 'test-security / test-load: bootstrap-only synthetic checks' 'openapi: generate and compare; openapi-check: compare only' 'check: offline lint/typecheck/test/security/load/contracts/build'
@@ -54,7 +55,10 @@ test:
 build:
 	$(PNPM) build
 
-test-integration: infra-up migrate build
+renderer-build:
+	$(PYRUN) python -m scripts.build_renderer
+
+test-integration: infra-up migrate build renderer-build
 	RUN_LOCAL_INFRA_TESTS=1 RUN_LOCAL_MIGRATION_TESTS=1 RUN_LOCAL_RUNTIME_TESTS=1 RUN_LOCAL_RUNTIME_FAILURE_TESTS=1 $(PYRUN) pytest tests/integration
 
 browser-install:

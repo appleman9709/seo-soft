@@ -1,6 +1,6 @@
 # План реализации SEO Optimus AI
 
-Обновлено: 09.12.2026. T00–T06 DONE. HTML crawler: реализация, проверки и ошибки — 4.18. Следующий T07, не начат.
+Обновлено: 10.12.2026. T00–T07 DONE. JS/PSI sampling: реализация, проверки и ошибки — 4.19. Следующий T08, не начат.
 
 ## 1. Основание и текущее состояние
 
@@ -1339,6 +1339,56 @@ T35. Новых runtime зависимостей нет; ADR A08 и API/DB/secur
 [HTMLParser](https://docs.python.org/3/library/html.parser.html),
 [XML security](https://docs.python.org/3/library/xml.html#xml-security).
 
+### 4.19. T07 — JS + PSI sampling
+
+**Status:** DONE, Codex, 10.12.2026; base T06 `0d44c23`, исходный checkout был чистым.
+Зависимости T06/T03 DONE. План: отдельный typed enrichment job над immutable raw
+snapshots; deterministic JS/template PSI selection с full/quick caps; Docker
+Playwright non-root/read-only/resource caps/Chromium sandbox/network=none,
+server-bound offline resources и deny-by-default subresources/WS; raw/rendered diff;
+PSI adapter с provenance, lab/field/missing раздельно; durable results/raw intents,
+lease/recovery/cancel, scoped API/RLS; negative SSRF/timeout/missing tests и CI.
+Live crawl/PSI, платные calls и CMS выключены; T08 не начинается.
+Проверки: make check PASS: Ruff/ESLint/mypy/TS, 159 Python unit, 4 contracts + 52 web,
+57 security, 1 load; secret scan, OpenAPI drift и production build. Integration
+61 passed/1 opt-in container recreation skipped (177.57s), все 6 T07 scenarios PASS;
+fresh/previous0005→0006/metadata drift PASS. make test-e2e: 14 passed (47.4s),
+LOCAL_APPS_STOPPED. make renderer-build: sandbox/network-none probe PASS. OSV/npm,
+включая renderer lock: 0 advisory. Editor diagnostics No errors.
+Code SHA [`b87887b`](https://github.com/appleman9709/seo-soft/commit/b87887bf3eefc457dda2f92ea084665e81a19bd3):
+[push CI 48491566490](https://github.com/appleman9709/seo-soft/actions/runs/48491566490)
+и [PR CI 48491576204](https://github.com/appleman9709/seo-soft/actions/runs/48491576204),
+checks/local-stack SUCCESS в обоих. Logs: sandbox/network-none capability probe PASS;
+159 unit, 4 contracts/52 web, 57 security, 1 load; integration61 passed/1 opt-in skipped
+(230.21s/229.22s), E2E14 (57.9s/57.6s), LOCAL_APPS_STOPPED и runner cleanup SUCCESS.
+Обязательная приёмка T07 закрыта, незакрытых code blockers нет.
+[Draft PR #30](https://github.com/appleman9709/seo-soft/pull/30),
+codex/t07-js-psi-sampling → codex/t06-html-crawler (#29), 50 файлов.
+Публикуются только исходники; 9 local credentials сверены со всеми publishable files
+без вывода значений. Итоговая документация публикуется отдельным commit, его CI
+проверяется отдельно и доступен в PR. Live/paid/CMS/merge/deploy не выполнялись.
+
+Ошибки/решения: исходный sandbox отказал на sys_chroot при cap-drop ALL; точечно
+разрешён chroot внутри user namespace, без capabilities/отключения sandbox.
+Исправлены mypy context/dict/import/ORM types и Ruff long literals; RLS UPDATE
+скрытого terminal row возвращает 0 rows, тест исправлен на пустой RETURNING.
+Focused suite 13 PASS, затем полный integration PASS. Текущих local failures нет.
+
+Уточнение: отдельный enrichment surface с exact raw snapshot FK, не перезапись T06.
+Renderer — offline synthetic replay/server asset bundle, не public browser; blocked
+resources/nav/WS/script errors → partial/error. PSI async/strict, synthetic-only;
+lab/URL-field/origin-field раздельно, missing=null, site_wide_cwv=null. Rules/UI —
+T08/T09; benchmarks/consented public relay/header fidelity — T13, production pool/
+image OS scan/retention — T35. Новых Python deps нет; minimal renderer npm lock
+использует существующую1.65.1 пару. Official Playwright1.65.1 manifest проверен в MCR;
+версия совпадает с существующим Node lock, base digest закреплён. Docker sandbox
+capability проверяется до регистрации renderer; fallback без sandbox не допускается.
+Sources: [Playwright Docker](https://playwright.dev/docs/docker),
+[routing](https://playwright.dev/docs/api/class-browsercontext#browser-context-route),
+[WebSockets](https://playwright.dev/docs/api/class-browsercontext#browser-context-route-web-socket),
+[PSI API](https://developers.google.com/speed/docs/insights/v5/reference/pagespeedapi/runpagespeed),
+[lab/field and CrUX change](https://developers.google.com/speed/docs/insights/v5/get-started).
+
 ## 5. Этапы реализации и условия перехода
 
 Оценки взяты из [ROADMAP.md](./ROADMAP.md): для одного опытного разработчика с Codex, без календарных обязательств. Последовательный диапазон — 17–31 неделя; уточнять после T00 и первых измерений. Возможность независимых ветвей ниже описывает зависимости, а не поручение запускать несколько агентов.
@@ -1441,7 +1491,7 @@ T35. Новых runtime зависимостей нет; ADR A08 и API/DB/secur
 
 После каждого Txx обновлять шаблон статуса в [TASKS.md](./TASKS.md): status, owner, даты, acceptance evidence, измененные файлы, ограничения и следующая зависимость. При незакрытой обязательной приемке задача остается IN_PROGRESS или BLOCKED с объяснением; готовность отдельных частей не равна DONE.
 
-**T00–T06 — DONE, 09.12.2026.**
-Реализация, проверки, ошибки и ограничения T06 — 4.18. Следующий
-ID — **T07**, не начат. Production/live providers/CMS не подключались;
+**T00–T07 — DONE, 10.12.2026.**
+Реализация, проверки, ошибки и ограничения T06 — 4.18; T07 — 4.19. Следующий
+ID — **T08**, не начат. Production/live providers/CMS не подключались;
 merge/deploy не выполнялись.

@@ -63,6 +63,10 @@ def response(url: str, attempt: int) -> Fetched:
             'content="noindex,follow"></head><body><h1>Synthetic page</h1>'
             '<a href="/">Home</a></body></html>'
         )
+        if path == "/a":
+            body = body.replace(
+                "</body>", '<script src="/assets/enrich.js"></script></body>'
+            )
         headers = (("x-robots-tag", "noindex"),)
     else:
         status, body = 404, "<html><title>Synthetic missing</title></html>"

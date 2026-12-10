@@ -80,16 +80,31 @@ def audit_node(root: Path = ROOT) -> dict[str, int]:
 def main() -> None:
     try:
         python, node = audit_python(), audit_node()
+        result = subprocess.run(
+            ["npm", "audit", "--json", "--package-lock-only"],
+            cwd=ROOT / "infra/renderer",
+            capture_output=True,
+            text=True,
+            timeout=90,
+        )
+        if result.returncode not in (0, 1):
+            raise ValueError("Renderer audit unavailable")
+        renderer = json.loads(result.stdout)["metadata"]["vulnerabilities"]
+        if not isinstance(renderer, dict) or any(
+            not isinstance(n, int) or n < 0 for n in renderer.values()
+        ):
+            raise ValueError("Invalid renderer audit")
     except Exception:
         raise SystemExit("DEPENDENCY_AUDIT_UNAVAILABLE (details withheld)") from None
     # No automatic allowlist or severity guesses; any advisory blocks this gate.
-    failed = bool(python) or any(node.values())
+    failed = bool(python) or any(node.values()) or any(renderer.values())
     print(
         json.dumps(
             {
                 "code": "DEPENDENCY_AUDIT_FAILED" if failed else "DEPENDENCY_AUDIT_OK",
                 "python_advisory_ids": python,
                 "node_counts": node,
+                "renderer_counts": renderer,
             }
         )
     )

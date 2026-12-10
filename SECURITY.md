@@ -207,3 +207,29 @@ Production retention, isolated JS и последующие AI/CMS gates ост�
 
 Нормальный CI не ослабляется. OpenAPI/client генерируются локально; временный
 резервный contract-export workflow удалён до публикации и не запускался.
+
+## T07 — offline JS boundary
+
+Fresh Docker container: user1000 non-root, Chromium sandbox required, network=none,
+read-only FS, cap-drop ALL, no-new-privileges, no mounts/host ports/network/socket/
+credentials, CPU1/RAM512MiB/PID256/tmpfs128MiB/shm128MiB. Official Playwright seccomp
+profile plus chroot inside user namespace (needed with cap-drop ALL); no SYS_ADMIN.
+Image ID/source fingerprint and explicit build capability probe fail closed.
+Build/Docker access is a local operator/worker exception; browser never receives
+docker.sock. Local worker remains solo/concurrency1; production pool/provisioning T35.
+
+Only closed server-bound synthetic GET document/assets, exact origin/URL identity;
+no route.continue, public browser HTTP or DNS. Unknown subresources/redirect targets/
+frames/popups/downloads/WS blocked, service workers disabled. Kernel network isolation
+also denies unintercepted transports. Capture/input/output/request/body/time limits,
+Node watchdog and owned-container cleanup bound hostile scripts. Page console/browser
+exceptions/environment are not logged. DOM is attachment-only, never UI HTML/LLM input.
+Public relay/header fidelity requires separate consented robots/rate/pinned acceptance
+before T13; current results explicitly offline/synthetic.
+
+API/worker scope/RLS and membership precede execution/storage; stale leases cannot
+commit observations. S3 intent survives crash/retry without duplicate PUT. PSI fixture
+is non-network/non-paid, API accepts no provider URL/key; missing/timeout/error is not
+a false pass. Live/paid registration requires T03 quote/reservation/receipt/privacy.
+Renderer npm lock is audited with Python/workspace locks; image OS scanning and
+production lifecycle remain T35.
