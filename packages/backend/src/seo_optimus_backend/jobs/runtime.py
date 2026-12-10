@@ -89,12 +89,13 @@ def execute(
             job = get_job(repo, project, job_id, edit=True)
             provider = job.type == JobType.PROVIDER
             crawler = job.type == JobType.CRAWL
+            enrichment = job.type == JobType.ENRICH
             lease = prepare(repo, job, registry) if provider else None
             token = None if provider else claim(repo, job)
             if not provider:
                 if token is None:
                     return
-                if not crawler:
+                if not crawler and not enrichment:
                     data = CheckpointInput.model_validate(job.payload)
                     processed = min(job.processed + data.batch_size, data.units)
         if provider:
@@ -106,6 +107,12 @@ def execute(
 
             assert token is not None
             crawl_run(runtime, actor, project, job_id, token, crawl_transport)
+            return
+        if enrichment:
+            from seo_optimus_backend.enrichment.runtime import execute as enrich_run
+
+            assert token is not None
+            enrich_run(runtime, actor, project, job_id, token)
             return
         # Only deterministic synthetic counting is registered. No external side
         # effects or user content; future handlers must define safe checkpoints.

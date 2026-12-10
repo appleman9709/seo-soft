@@ -411,3 +411,15 @@ robots/sitemaps, raw observations и continuation; подробный контр
 admission закрыт. Это HTML observations, не готовый SEO report/rule engine/JS.
 Применение новой local схемы: make migrate; проверка: make openapi check,
 make test-integration, make test-e2e. Результаты приёмки — [Plan 4.18](./Plan.md#418-t06--html-crawler).
+
+## T07: selective JS/PSI
+
+make renderer-build explicitly builds the pinned offline Playwright image and probes
+non-root Chromium sandbox/network-none capability. Docker access is a local worker/
+operator requirement; browser receives no host mount/socket/credentials. Missing/stale
+image fails closed with JS_RENDERER_UNAVAILABLE; no API startup build.
+make test-integration includes build/probe and real container/DB/S3 fixtures.
+POST /api/v1/projects/{id}/enrichments references a terminal synthetic crawl; sampled
+results/raw/diff contracts are in [API](./API.md). Live websites/PSI/paid/CMS stay off.
+Missing field metrics unknown, lab metrics explicitly synthetic; rules/audit UI T08/T09.
+Acceptance evidence: [Plan 4.19](./Plan.md#419-t07--js--psi-sampling).

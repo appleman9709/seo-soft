@@ -176,3 +176,15 @@ T06 добавляет tests/unit/test_crawl.py, tests/security/test_crawl_bound
 Transport — closed synthetic fixture, DB/S3 настоящие disposable scoped ресурсы;
 проверяются throttle/robots/redirect, unknown PUT/restart, continuation и raw auth.
 Fresh/previous0004→0005 migration и metadata drift обязательны; результат — Plan4.18.
+
+## T07 JS/PSI
+
+[Unit](./unit/test_enrichment.py): bounds, deterministic selection/templates,
+diff/missing handling, PSI lab/field/malformed, container command constraints.
+[Integration](./integration/test_enrichment_runtime.py): real network-none non-root
+Chromium sandbox + scoped PostgreSQL/S3; assets/diff, private/IPv6/metadata/file/
+subresource/WS/navigation attacks, infinite JS watchdog, missing/timeout PSI,
+crash/unknown PUT readback, original/terminal immutability, RLS/FK/idempotency/
+viewer/revocation. No live HTTP/Google calls. make test-integration builds/probes
+renderer; offline make check never opens Docker. Capability failure fails the gate,
+not an ignored test. Migration suite includes fresh and previous0005→0006 preservation.

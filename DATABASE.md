@@ -260,3 +260,20 @@ active job lease, выводит hostname из saved URL, атомарно да�
 Это узкое исключение для общего host rate/concurrency, не tenant retrieval.
 Lease15s покрывает bounded DNS+single-hop HTTP; stale token не освобождает новый slot.
 Production definer provisioning остаётся отдельным gate.
+
+## T07 — enrichment observations
+
+[0006_enrichment](./infra/migrations/versions/0006_enrichment.py), after0005, adds
+crawl_enrichments (job/crawl FK, immutable source completeness/selection counts) and
+crawl_enrichment_items (exact raw snapshot FK, method/state/template/reason,
+observed_at, nullable result/error, raw ref/body/outcome). FORCE RLS, composite
+workspace/project FK, migrate owner, scoped READ/EDIT, backup scoped READ.
+UQ(job), UQ(enrichment,snapshot,method). Run has no app UPDATE; item UPDATE policy
+admits only queued/prepared/sending rows, terminal observations immutable. No app DELETE.
+
+Raw DOM/PSI<=2MiB: durable ObjectRef/body before prepared→sending commit/PUT;
+checksum readback clears SQL body and commits succeeded/partial. Unknown keeps
+ref/body; crash recovery/explicit linked retry only readback, same identity, no repeat
+PUT. Successful items reuse refs. Original raw page_snapshots/graph are unchanged:
+the enrichment item is the versioned rendered/PSI observation surface. Retention raw30d;
+production deletion/pending-body lifecycle remains T35.

@@ -1,0 +1,7 @@
+{
+  "name": "seo-optimus-isolated-renderer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": { "playwright": "1.65.1" }
+}

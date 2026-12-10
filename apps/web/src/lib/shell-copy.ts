@@ -1,7 +1,7 @@
 export type Lang = "ru" | "en";
 export const shellExtras = {
-  ru: { collapse: "Свернуть навигацию", expand: "Развернуть навигацию", listUpdates: "Обновления: опрос списка", logout: "Выйти", crawl: "HTML-обход fixture" },
-  en: { collapse: "Collapse navigation", expand: "Expand navigation", listUpdates: "Updates: list polling", logout: "Sign out", crawl: "Fixture HTML crawl" },
+  ru: { collapse: "Свернуть навигацию", expand: "Развернуть навигацию", listUpdates: "Обновления: опрос списка", logout: "Выйти", crawl: "HTML-обход fixture", enrichment: "Выборочные JS/PSI fixture" },
+  en: { collapse: "Collapse navigation", expand: "Expand navigation", listUpdates: "Updates: list polling", logout: "Sign out", crawl: "Fixture HTML crawl", enrichment: "Sampled fixture JS/PSI" },
 };
 export const shellCopy = {
   ru: {

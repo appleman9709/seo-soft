@@ -122,7 +122,7 @@ def test_transaction_failure_rolls_back_and_retry_recovers(database: str) -> Non
         command.upgrade(config, "head")
         assert (
             MigrationContext.configure(connection).get_current_revision()
-            == "0005_crawl"
+            == "0006_enrichment"
         )
 
 
@@ -143,7 +143,7 @@ def test_unknown_revision_fails_closed(database: str) -> None:
     with migration_connection(settings, database) as connection:
         assert (
             MigrationContext.configure(connection).get_current_revision()
-            == "0005_crawl"
+            == "0006_enrichment"
         )
 
 
@@ -203,6 +203,51 @@ def test_crawl_upgrade_from_previous_preserves_usage_schema(database: str) -> No
             == 42
         )
         connection.exec_driver_sql("DROP TABLE synthetic_crawl_preserved")
+        command.check(config)
+
+
+def test_enrichment_upgrade_preserves_previous_crawl(database: str) -> None:
+    with migration_connection(LocalServices(ROOT), database) as connection:
+        config = migration_config(ROOT)
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0005_crawl")
+        previous = set(inspect(connection).get_table_names())
+        reference = uuid4()
+        statements = [
+            "INSERT INTO users(id,issuer,oidc_sub) "
+            "VALUES(:id,'synthetic-t07','preserved')",
+            "INSERT INTO workspaces(id,owner_id,name,timezone) "
+            "VALUES(:id,:id,'synthetic','UTC')",
+            "INSERT INTO projects(id,workspace_id,name,primary_url,"
+            "timezone,default_locale) "
+            "VALUES(:id,:id,'synthetic','https://example.com/','UTC','ru')",
+            "INSERT INTO jobs(id,workspace_id,project_id,type,status,payload,"
+            "requested_by,"
+            "request_id,idempotency_key,request_hash,available_at) VALUES(:id,:id,:id,"
+            "'crawl.html','succeeded','{}',:id,:id,:id,'synthetic-t07',now())",
+            "INSERT INTO crawl_runs(id,workspace_id,project_id,job_id,"
+            "start_url,hosts,source,"
+            "mode,limits) VALUES(:id,:id,:id,:id,'https://example.com/','[\"example.com\"]',"
+            "'synthetic','full','{}')",
+            "INSERT INTO pages(id,workspace_id,project_id,normalized_url,original_url,"
+            "url_hash) VALUES(:id,:id,:id,'https://example.com/','https://example.com/','synthetic')",
+        ]
+        for statement in statements:
+            connection.execute(text(statement), {"id": reference})
+        command.upgrade(config, "head")
+        assert previous <= set(inspect(connection).get_table_names())
+        assert (
+            connection.execute(
+                text("SELECT normalized_url FROM pages WHERE id=:id"), {"id": reference}
+            ).scalar_one()
+            == "https://example.com/"
+        )
+        assert (
+            connection.execute(
+                text("SELECT status FROM jobs WHERE id=:id"), {"id": reference}
+            ).scalar_one()
+            == "succeeded"
+        )
         command.check(config)
 
 

@@ -152,3 +152,11 @@ backup/RPO/RTO/HA и изолированный browser egress этими fixtur
 T06: новая forward revision0005_crawl, metadata/RLS/host slot. Существующие DDL
 snapshots/credentials/volumes не меняются. Применение локально: make migrate.
 Production provisioning и operator-owned definer role остаются отдельным gate.
+
+## T07 isolated renderer
+
+make renderer-build builds [renderer](./renderer/Dockerfile), pinned official
+Playwright1.65.1 multiarch base, minimal npm lock audited with dependencies.
+Private ignored .data/runtime/renderer.json binds source fingerprint/image ID;
+no image binary committed. Runtime flags/seccomp rationale in [SECURITY](../SECURITY.md).
+Fresh/previous0005→0006 migration preserve existing crawl rows.

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Header, Query, Request, Response
 from sqlalchemy import select
 
 from seo_optimus_api.identity import Cursor, Limit, Match, Repo
+from seo_optimus_backend.enrichment.schemas import EnrichInput
 from seo_optimus_backend.identity.repository import AccessError
 from seo_optimus_backend.identity.schemas import Page, Permission, Problem
 from seo_optimus_backend.jobs.models import Job, JobEvent, Schedule
@@ -125,6 +126,8 @@ def retry_job(
     payload: JobInput = (
         CheckpointInput.model_validate(original.payload)
         if original.type == JobType.CHECKPOINT
+        else EnrichInput.model_validate(original.payload)
+        if original.type == JobType.ENRICH
         else ProviderJobInput.model_validate(original.payload)
     )
     if isinstance(payload, ProviderJobInput):

@@ -247,6 +247,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/enrichments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create */
+        post: operations["createEnrichment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/enrichments/{enrichment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["getEnrichment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/enrichments/{enrichment_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Items */
+        get: operations["enrichmentItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/enrichments/{enrichment_id}/items/{item_id}/raw-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Raw */
+        post: operations["enrichmentRawLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/jobs": {
         parameters: {
             query?: never;
@@ -778,7 +846,7 @@ export interface components {
         CrawlInput: {
             /** Deadline At */
             deadline_at?: string | null;
-            limits?: components["schemas"]["Limits"];
+            limits?: components["schemas"]["seo_optimus_backend__crawl__schemas__Limits"];
             /**
              * Mode
              * @default full
@@ -830,7 +898,7 @@ export interface components {
              * Format: uuid
              */
             job_id: string;
-            limits: components["schemas"]["Limits"];
+            limits: components["schemas"]["seo_optimus_backend__crawl__schemas__Limits"];
             /**
              * Mode
              * @enum {string}
@@ -917,6 +985,102 @@ export interface components {
              */
             workspace_id: string;
         };
+        /** EnrichInput */
+        EnrichInput: {
+            /**
+             * Crawl Run Id
+             * Format: uuid
+             */
+            crawl_run_id: string;
+            /** Deadline At */
+            deadline_at?: string | null;
+            limits?: components["schemas"]["seo_optimus_backend__enrichment__schemas__Limits"];
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /**
+             * Strategy
+             * @default mobile
+             * @enum {string}
+             */
+            strategy: "mobile" | "desktop";
+            /**
+             * Type
+             * @default crawl.enrich
+             * @constant
+             */
+            type: "crawl.enrich";
+        };
+        /** EnrichOut */
+        EnrichOut: {
+            /** Candidates */
+            candidates: number;
+            /**
+             * Crawl Run Id
+             * Format: uuid
+             */
+            crawl_run_id: string;
+            /** Deferred */
+            deferred: number;
+            /** Error Code */
+            error_code: string | null;
+            /** Failed */
+            failed: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            limits: components["schemas"]["seo_optimus_backend__enrichment__schemas__Limits"];
+            /** Partial */
+            partial: number;
+            /** Processed */
+            processed: number;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Sampled
+             * @default true
+             * @constant
+             */
+            sampled: true;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /** Selected */
+            selected: number;
+            /**
+             * Selection Version
+             * @default t07-v1
+             * @constant
+             */
+            selection_version: "t07-v1";
+            /** Source Complete */
+            source_complete: boolean;
+            status: components["schemas"]["JobStatus"];
+            /**
+             * Strategy
+             * @enum {string}
+             */
+            strategy: "mobile" | "desktop";
+            /** Succeeded */
+            succeeded: number;
+            /**
+             * Synthetic
+             * @default true
+             * @constant
+             */
+            synthetic: true;
+        };
         /** EventOut */
         EventOut: {
             /**
@@ -960,9 +1124,40 @@ export interface components {
             kind: components["schemas"]["Kind"];
             /** Reason */
             reason: string | null;
-            state: components["schemas"]["State"];
+            state: components["schemas"]["seo_optimus_backend__crawl__schemas__State"];
             /** Status Code */
             status_code: number | null;
+            /** Url */
+            url: string;
+        };
+        /** ItemOut */
+        ItemOut: {
+            /** Error Code */
+            error_code: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            method: components["schemas"]["Method"];
+            /** Observed At */
+            observed_at: string | null;
+            /** Raw Available */
+            raw_available: boolean;
+            /** Reason */
+            reason: string;
+            /** Result */
+            result: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Source Snapshot Id
+             * Format: uuid
+             */
+            source_snapshot_id: string;
+            state: components["schemas"]["seo_optimus_backend__enrichment__schemas__State"];
+            /** Template */
+            template: string;
             /** Url */
             url: string;
         };
@@ -1026,7 +1221,7 @@ export interface components {
          * JobType
          * @enum {string}
          */
-        JobType: "system.checkpoint" | "provider.fixture" | "crawl.html";
+        JobType: "system.checkpoint" | "provider.fixture" | "crawl.html" | "crawl.enrich";
         /**
          * Kind
          * @enum {string}
@@ -1063,29 +1258,6 @@ export interface components {
             state: components["schemas"]["ReservationState"];
             /** Units */
             units: number;
-        };
-        /** Limits */
-        Limits: {
-            /**
-             * Max Bytes
-             * @default 67108864
-             */
-            max_bytes: number;
-            /**
-             * Max Depth
-             * @default 20
-             */
-            max_depth: number;
-            /**
-             * Max Documents
-             * @default 100
-             */
-            max_documents: number;
-            /**
-             * Max Urls
-             * @default 5000
-             */
-            max_urls: number;
         };
         /** Liveness */
         Liveness: {
@@ -1228,6 +1400,11 @@ export interface components {
             workspace_id: string;
         };
         /**
+         * Method
+         * @enum {string}
+         */
+        Method: "js" | "psi";
+        /**
          * Mode
          * @enum {string}
          */
@@ -1276,6 +1453,13 @@ export interface components {
         Page_FrontierOut_: {
             /** Items */
             items: components["schemas"]["FrontierOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** Page[ItemOut] */
+        Page_ItemOut_: {
+            /** Items */
+            items: components["schemas"]["ItemOut"][];
             /** Next Cursor */
             next_cursor: string | null;
         };
@@ -1388,7 +1572,7 @@ export interface components {
              * @default checkpoint
              * @enum {string}
              */
-            stage: "checkpoint" | "provider" | "crawl";
+            stage: "checkpoint" | "provider" | "crawl" | "enrichment";
         };
         /** ProjectAccess */
         ProjectAccess: {
@@ -1584,7 +1768,7 @@ export interface components {
         ResumeInput: {
             /** Deadline At */
             deadline_at?: string | null;
-            limits: components["schemas"]["Limits"];
+            limits: components["schemas"]["seo_optimus_backend__crawl__schemas__Limits"];
         };
         /**
          * Role
@@ -1645,6 +1829,62 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** Limits */
+        seo_optimus_backend__crawl__schemas__Limits: {
+            /**
+             * Max Bytes
+             * @default 67108864
+             */
+            max_bytes: number;
+            /**
+             * Max Depth
+             * @default 20
+             */
+            max_depth: number;
+            /**
+             * Max Documents
+             * @default 100
+             */
+            max_documents: number;
+            /**
+             * Max Urls
+             * @default 5000
+             */
+            max_urls: number;
+        };
+        /**
+         * State
+         * @enum {string}
+         */
+        seo_optimus_backend__crawl__schemas__State: "queued" | "done" | "blocked" | "failed" | "deferred";
+        /** Limits */
+        seo_optimus_backend__enrichment__schemas__Limits: {
+            /**
+             * Max Js Pages
+             * @default 100
+             */
+            max_js_pages: number;
+            /**
+             * Max Psi Samples
+             * @default 20
+             */
+            max_psi_samples: number;
+            /**
+             * Page Timeout Ms
+             * @default 5000
+             */
+            page_timeout_ms: number;
+            /**
+             * Settle Ms
+             * @default 300
+             */
+            settle_ms: number;
+        };
+        /**
+         * State
+         * @enum {string}
+         */
+        seo_optimus_backend__enrichment__schemas__State: "queued" | "prepared" | "sending" | "succeeded" | "partial" | "failed" | "deferred";
         /** SnapshotOut */
         SnapshotOut: {
             /** Content Type */
@@ -1694,11 +1934,6 @@ export interface components {
          * @enum {string}
          */
         Source: "public" | "synthetic";
-        /**
-         * State
-         * @enum {string}
-         */
-        State: "queued" | "done" | "blocked" | "failed" | "deferred";
         /** Token */
         Token: {
             /** Access Token */
@@ -4242,6 +4477,539 @@ export interface operations {
             };
         };
     };
+    createEnrichment: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrichInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Timeout */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description URI Too Long */
+            414: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getEnrichment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrichment_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Timeout */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description URI Too Long */
+            414: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    enrichmentItems: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                enrichment_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ItemOut_"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Timeout */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description URI Too Long */
+            414: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    enrichmentRawLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrichment_id: string;
+                item_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RawLink"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Timeout */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description URI Too Long */
+            414: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listJobs: {
         parameters: {
             query?: {
@@ -4398,7 +5166,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CheckpointInput"] | components["schemas"]["ProviderJobInput"] | components["schemas"]["CrawlInput"];
+                "application/json": components["schemas"]["CheckpointInput"] | components["schemas"]["ProviderJobInput"] | components["schemas"]["CrawlInput"] | components["schemas"]["EnrichInput"];
             };
         };
         responses: {
