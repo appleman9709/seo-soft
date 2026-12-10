@@ -1,6 +1,6 @@
 # Backlog разработки SEO Optimus AI
 
-Версия 1.1 | Обновление 10.12.2026: T00–T06 DONE, T07 IN_PROGRESS, T08–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
+Версия 1.1 | Обновление 10.12.2026: T00–T07 DONE, T08–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
 
 ## R0 — Foundation
 | ID | Задача / размер | Depends | Deliverable и acceptance |
@@ -182,7 +182,7 @@
 
 ### Статус T07 — 10.12.2026
 
-- **Status:** IN_PROGRESS, Codex; T06/T03 DONE.
+- **Status:** DONE, Codex, 10.12.2026; T06/T03 DONE.
 - **Plan:** [Plan 4.19](./Plan.md#419-t07--js--psi-sampling).
 - **Acceptance:** immutable parent/raw refs; deterministic JS/template PSI sampling,
   bounded capture/diff; non-root network-none Chromium sandbox; typed async job/API/
@@ -190,10 +190,16 @@
 - **Evidence:** make check PASS (159 Python unit, 4 contracts, 52 web, 57 security,
   1 load, lint/types/drift/secret/build); integration61 passed/1 opt-in skip;
   6 T07 scenarios + fresh/previous0005→0006/drift PASS; E2E14 + cleanup PASS;
-  renderer capability probe PASS; OSV/npm including renderer0 advisory; CI pending.
+  renderer capability probe PASS; OSV/npm including renderer0 advisory.
+  [Push CI 48491566490](https://github.com/appleman9709/seo-soft/actions/runs/48491566490)
+  и [PR CI 48491576204](https://github.com/appleman9709/seo-soft/actions/runs/48491576204)
+  на code SHA b87887bf3eefc457dda2f92ea084665e81a19bd3: checks/local-stack SUCCESS,
+  те же counts, sandbox probe/миграции/cleanup PASS. Обязательная приёмка закрыта.
+  [Draft PR #30](https://github.com/appleman9709/seo-soft/pull/30), stacked base T06;
+  итоговая запись статуса проверяется CI отдельно. Merge/deploy не выполнялись.
 - **Errors/fixes:** userns chroot seccomp allowance without capabilities/fallback;
   mypy context/dict/import/ORM types, Ruff literals, RLS zero-row assertion corrected.
-  Current local failures0; CI required before DONE.
+  Current local/CI failures0.
 - **Files:** [enrichment](./packages/backend/src/seo_optimus_backend/enrichment/),
   [API](./apps/api/src/seo_optimus_api/enrichment.py), [migration](./infra/migrations/versions/0006_enrichment.py),
   [renderer](./infra/renderer/), jobs/client/labels/tests/Makefile,
@@ -201,6 +207,7 @@
 - **Limits:** offline synthetic only; public relay/header fidelity/consent T13,
   live/paid PSI via T03, missing field=null, no site-wide CWV verdict;
   production pool/OS scan/lifecycle T35. T08 not started.
+- **Next dependency:** T08 (TODO), не начат.
 
 ## R1 — MVP analytics
 | ID | Задача / размер | Depends | Deliverable и acceptance |
