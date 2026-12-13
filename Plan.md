@@ -1,6 +1,6 @@
 # План реализации SEO Optimus AI
 
-Обновлено: 10.12.2026. T00–T07 DONE. JS/PSI sampling: реализация, проверки и ошибки — 4.19. Следующий T08, не начат.
+Обновлено: 13.12.2026. T00–T08 DONE. Audit rule engine: реализация, проверки и ошибки — 4.20. Следующий T09, не начат.
 
 ## 1. Основание и текущее состояние
 
@@ -1389,6 +1389,62 @@ Sources: [Playwright Docker](https://playwright.dev/docs/docker),
 [PSI API](https://developers.google.com/speed/docs/insights/v5/reference/pagespeedapi/runpagespeed),
 [lab/field and CrUX change](https://developers.google.com/speed/docs/insights/v5/get-started).
 
+### 4.20. T08 — audit rule engine
+
+Дата: 13.12.2026. Исполнитель: Codex. Статус: **DONE**.
+
+Реализован [audit engine](./packages/backend/src/seo_optimus_backend/audit/):
+21 deterministic rule IDs, immutable registry **t08-v2**, FR-02 checks для HTTP/
+redirect/robots/sitemap/canonical/hreflang/meta/H1/duplicate hash/links/indexability/
+JSON-LD syntax, exact sampled JS/PSI evidence. Все pass/fail/unknown/not_applicable
+сохраняются с rule/version, observation time, confidence, scoped evidence и fix.
+Отсутствие raw/JS/provenance не превращается в pass. Legacy combined robots и
+discovery без provenance остаются unknown; исходные T06/T07 reports не меняются.
+
+Grouped issues по rule/version, affected count и representative evidence; PRD score
+с persisted components/reasons, nonnegative half-up rounding. Reach — равный вес
+наблюдаемых URL, business importance unavailable; impact/ease — versioned heuristic.
+P0 требует complete full discovered eligible HTML noindex: >=2 pages, root included,
+нет uncertain/changed JS. Это не фактический GSC indexing или прогноз трафика.
+
+Bounded SQL batches + lease/checkpoint/event/outbox atomic commit; restart/replay
+не дублируют findings, canceled/partial resume создаёт новый linked report. Явный
+deadline optional/null, без общего fixed default. History/rules/findings/issues/
+compare/resume [API](./apps/api/src/seo_optimus_api/audit.py), generated client и
+job label RU/EN; [0007](./infra/migrations/versions/0007_audit.py) — FORCE RLS,
+composite scope FK, append-only runs/findings/issues. Worker reauthorizes scope.
+Comparison prefilters both runs before FULL JOIN, bounded cursor; missing/unknown/
+NA и version/mode/enrichment cohort mismatch не считаются resolved.
+
+| Проверка | Результат |
+|---|---|
+| Final make check | PASS: Ruff/format112, ESLint, mypy112/TS, Python unit194, contracts4+web53, security57, load1, source secrets/OpenAPI drift/build |
+| Golden rules | 34 PASS, включая critical noindex/canonical/robots, partial/missing, HTML base, named HTTP bot scope и score/compare |
+| Local full integration | 67 PASS/1 existing opt-in container recreation skipped,229.99s; final focused T08 cases5 PASS,49.78s; v2 полная приемка повторена в CI |
+| DB/renderer | Fresh/previous0006→0007 data preservation/metadata drift PASS; real non-root sandbox/network-none capability probe PASS |
+| Local E2E | 14 PASS,47.6s; LOCAL_APPS_STOPPED |
+| Dependency/secret gates | OSV/npm/workspace+renderer advisory0; actual9 private credentials absent from publishable source; whitespace PASS; editor diagnostics0 |
+| Remote v2 CI | [push49108888789](https://github.com/appleman9709/seo-soft/actions/runs/49108888789) и [PR49108892055](https://github.com/appleman9709/seo-soft/actions/runs/49108892055): checks/local-stack SUCCESS; full integration67/1opt-in skip, E2E14, renderer probe и cleanup |
+
+Поставка: stacked draft [PR31](https://github.com/appleman9709/seo-soft/pull/31),
+baseT07, code SHA88a213d05413ebe66ac412ec71a7e0c00b050b0b. Закрывающий docs-only
+commit проходит обычный CI; актуальные проверки доступны в PR. Merge/deploy нет.
+
+Ошибки исправлены: reserved SQLAlchemy registry field, strict mypy types,
+keyword-only fixture transport и formatting. Relative canonical/hreflang учитывают
+HTML base. Final review: X-Robots-Tag с named bot=robots ошибочно считался общим;
+allowlist исправлен, regression case добавлен, registry повышена сv1 доv2 для
+защиты старых checkpoints от смешивания алгоритмов. Current local/CI failures0.
+
+Ограничения: только явно synthetic сохранённые observations, live providers/LLM/
+GSC/PSI/CMS не подключены. Schema — syntax baseline; vocabulary/visible facts/rich
+results остаются T20. Optional GSC unknown и sampled PSI не site-wide CWV. Coverage
+complete означает все обязательные проверки согласованного discovered scope, а не
+отсутствие issues или все неизвестные URL сайта; optional unknown остаётся в ratio.
+Interrupted runs сохраняют findings; issue groups финализируются после rule traversal.
+Coordinated audit UI/tasks/CSV/retest — T09; 500/5000 benchmarks/live consent — T13;
+production lifecycle — T35. Следующий **T09 (TODO)**, не начат.
+
 ## 5. Этапы реализации и условия перехода
 
 Оценки взяты из [ROADMAP.md](./ROADMAP.md): для одного опытного разработчика с Codex, без календарных обязательств. Последовательный диапазон — 17–31 неделя; уточнять после T00 и первых измерений. Возможность независимых ветвей ниже описывает зависимости, а не поручение запускать несколько агентов.
@@ -1491,7 +1547,7 @@ Sources: [Playwright Docker](https://playwright.dev/docs/docker),
 
 После каждого Txx обновлять шаблон статуса в [TASKS.md](./TASKS.md): status, owner, даты, acceptance evidence, измененные файлы, ограничения и следующая зависимость. При незакрытой обязательной приемке задача остается IN_PROGRESS или BLOCKED с объяснением; готовность отдельных частей не равна DONE.
 
-**T00–T07 — DONE, 10.12.2026.**
-Реализация, проверки, ошибки и ограничения T06 — 4.18; T07 — 4.19. Следующий
-ID — **T08**, не начат. Production/live providers/CMS не подключались;
+**T00–T08 — DONE, 13.12.2026.**
+Реализация, проверки, ошибки и ограничения T06 — 4.18; T07 — 4.19; T08 — 4.20.
+Следующий ID — **T09**, не начат. Production/live providers/CMS не подключались;
 merge/deploy не выполнялись.

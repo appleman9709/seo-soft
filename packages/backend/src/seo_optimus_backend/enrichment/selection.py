@@ -35,6 +35,7 @@ def difference(
         "description",
         "canonicals",
         "robots",
+        "robots_google",
         "hreflang",
         "headings",
         "jsonld",

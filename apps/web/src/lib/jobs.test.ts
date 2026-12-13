@@ -35,6 +35,10 @@ await test("SSE and poll share monotonic cursor; reject replay, malformed or for
   assert.throws(() => sseCursor(sse.replace("job.progress", "job.injected"), id, 0));
   assert.throws(() => eventCursor({ items: [{ seq: 10, event_type: "job.progress", payload }], next_cursor: 12 }, id, 9));
 });
+await test("audit rule jobs use durable batches with nullable ETA and cost", () => {
+  assert.equal(isJob({ ...fixture, type: "audit.rules", progress: { ...fixture.progress, stage: "rules", processed: 1, discovered: 5 }, cost: null }, project), true);
+  assert.equal(isJob({ ...fixture, type: "audit.rules", synthetic: false, progress: { ...fixture.progress, stage: "rules" } }, project), false);
+});
 await test("browser route only allows bounded reads and explicit cancellation", () => {
   const url = (query = "") => new URL(`http://127.0.0.1/jobs${query}`);
   assert.ok(jobRoute(project, [], url("?status=partial&limit=50"), "GET"));

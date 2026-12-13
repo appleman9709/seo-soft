@@ -233,3 +233,17 @@ is non-network/non-paid, API accepts no provider URL/key; missing/timeout/error 
 a false pass. Live/paid registration requires T03 quote/reservation/receipt/privacy.
 Renderer npm lock is audited with Python/workspace locks; image OS scanning and
 production lifecycle remain T35.
+
+## T08 — rule and comparison boundary
+
+API/worker load only same-project terminal sources; body IDs cannot change trusted
+scope. Composite FKs + FORCE RLS cover runs/findings/issues; runtime outputs are
+append-only. Each batch rechecks saved actor and lease, commits results/cursor
+atomically, and performs no network/LLM/provider/CMS action. Canonical/hreflang/link
+URLs are untrusted comparison data, never fetch instructions. Missing bot/discovery
+provenance remains unknown. Evidence is bounded inert JSON with exact scoped IDs.
+
+Comparison authorizes both runs and prefilters each before FULL JOIN; unmatched
+rows cannot expose unrelated reports. Missing/unknown/cohort mismatch never resolves
+a finding. P0 requires complete discovered-HTML evidence, never authorizes CMS writes.
+Audit API returns no raw HTML; T09 must escape excerpts. Attachment access stays T05/T07.

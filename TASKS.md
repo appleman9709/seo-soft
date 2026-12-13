@@ -1,6 +1,6 @@
 # Backlog разработки SEO Optimus AI
 
-Версия 1.1 | Обновление 10.12.2026: T00–T07 DONE, T08–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
+Версия 1.1 | Обновление 13.12.2026: T00–T08 DONE, T09–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
 
 ## R0 — Foundation
 | ID | Задача / размер | Depends | Deliverable и acceptance |
@@ -208,6 +208,39 @@
   live/paid PSI via T03, missing field=null, no site-wide CWV verdict;
   production pool/OS scan/lifecycle T35. T08 not started.
 - **Next dependency:** T08 (TODO), не начат.
+
+### T08 — execution status
+
+- **Status:** DONE. **Owner:** Codex. **Started/finished:** 13.12.2026.
+- **Acceptance:** registry21/t08-v2, FR-02 deterministic rules and immutable
+  evidence/all4states; grouping/priority formula/components/P0 guard; coverage/unknown,
+  conservative bounded compare; async SQL batches/lease/checkpoint/retry/cancel/resume;
+  scoped API/client and append-only FORCE RLS migration0007. Source reports unchanged.
+- **Local checks:** make check PASS: Python unit194, contracts4+web53, security57,
+  load1, Ruff/format/ESLint/mypy/TS/OpenAPI/secret/build. Golden34 PASS. Full integration67
+  PASS/1 existing opt-in container recreation skip (229.99s), focused T08 cases5 PASS
+  (49.78s); v2 full acceptance repeated in CI. Fresh/previous0006→0007 preservation/
+  drift + Chromium sandbox/network-none probe PASS; E2E14 PASS (47.6s), LOCAL_APPS_STOPPED.
+  OSV/npm/workspace+renderer advisory0, actual9 credential scan PASS, diagnostics0.
+- **Remote evidence:** code88a213d05413ebe66ac412ec71a7e0c00b050b0b,
+  [push49108888789](https://github.com/appleman9709/seo-soft/actions/runs/49108888789),
+  [PR49108892055](https://github.com/appleman9709/seo-soft/actions/runs/49108892055):
+  checks/local-stack SUCCESS, integration67/1opt-in skip, E2E14/probe/cleanup.
+  [Draft PR31](https://github.com/appleman9709/seo-soft/pull/31), stacked baseT07;
+  closing docs-only commit uses normal CI (latest results in PR); no merge/deploy.
+- **Errors/fixes:** reserved ORM registry name/types, keyword fixture call, formatting;
+  explicit bot/discovery provenance, relative HTML base; named X-Robots-Tag bot=robots
+  excluded from Googlebot scope, regression and registryv2 prevent mixed checkpoints.
+  Current failures0. Details [Plan4.20](./Plan.md#420-t08--audit-rule-engine).
+- **Files:** [engine](./packages/backend/src/seo_optimus_backend/audit/),
+  [router](./apps/api/src/seo_optimus_api/audit.py), [migration](./infra/migrations/versions/0007_audit.py),
+  crawl/enrichment/jobs provenance, generated contracts/job labels/tests and API/PRD/
+  ARCHITECTURE/DATABASE/SECURITY/Plan. 37 files.
+- **Limits:** synthetic stored sources only, Schema syntax (T20 semantics), optional
+  GSC unknown, sampled PSI no site-wide CWV; interrupted reports retain findings,
+  groups finalize after traversal; UI/tasks/export/retest T09; benchmarks/consent T13;
+  production lifecycle T35. No live providers/LLM/CMS.
+- **Next dependency:** T09 (TODO), not started.
 
 ## R1 — MVP analytics
 | ID | Задача / размер | Depends | Deliverable и acceptance |

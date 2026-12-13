@@ -417,4 +417,74 @@ Codes: ENRICH_SOURCE_NOT_TERMINAL, ENRICH_LIVE_DISABLED, ENRICH_SELECTION_LIMIT,
 ENRICH_DEADLINE, ENRICH_INCOMPLETE, ENRICH_ROBOTS_UNAVAILABLE, ENRICH_RAW_UNAVAILABLE,
 ENRICH_STORAGE_OUTCOME_UNKNOWN, JS_RENDERER_UNAVAILABLE, JS_TIMEOUT,
 JS_RESOURCE_BLOCKED, JS_SCRIPT_ERROR, PSI_TIMEOUT, PSI_MISSING_LAB,
-PSI_RUNTIME_ERROR, PSI_INVALID_RESPONSE. Audit rules/UI remain T08/T09.
+PSI_RUNTIME_ERROR, PSI_INVALID_RESPONSE. Audit rules are implemented in T08 below;
+the audit UI remains T09.
+
+### T08 — deterministic audit reports (13.12.2026)
+
+The earlier full-audit JSON example describes the future coordinated T09 flow.
+Current standalone computation consumes existing terminal T06/T07 observations:
+no new crawl, network, LLM or paid calls; no quote for this local unbilled job.
+
+| Endpoint | Permission / contract |
+|---|---|
+| POST `/p/audits` | E, UUID Idempotency-Key, `{crawl_run_id,enrichment_id?:UUID|null,resumed_from_id?:UUID|null,deadline_at?:aware|null}`; schema1/type=audit.rules; 202 JobOut + Location |
+| GET `/p/audits[/{id}]` | R, history/summary; UUID cursor default50/max200 |
+| GET `/p/audits/{id}/rules` | R, immutable registry snapshot: id/version/required/severity/fields/expected/recommendation |
+| GET `/p/audits/{id}/findings` | R, all four result states; bounded UUID cursor; filters result/rule_id/severity |
+| GET `/p/audits/{id}/issues[/{issue_id}]` | R, grouped failures; severity/priority/rule_id filters; bounded UUID cursor; representative evidence, affected_count, score/components/version |
+| GET `/p/audits/{id}/compare/{baseline_id}` | R on both same-project terminal reports; default50/max200, SHA256 cursor; matched normalized URL/rule/version |
+| POST `/p/audits/{id}/resume` | E, UUID Idempotency-Key, `{deadline_at?:aware|null}`; new linked rule run over the same immutable source |
+
+Admission only source=synthetic; enrichment must reference this exact crawl and be
+terminal. Progress.stage=rules; processed/discovered = frontier subjects + final
+aggregate. Elapsed observed, ETA/cost nullable, deadline=null by default. Generic
+cancel/SSE/poll/retry apply. Resume/retry recomputes local rules with no external
+side effects; original reports remain immutable. Additional URL collection requires
+separate crawl continuation and a new audit over its source.
+
+Registry t08-v2 covers status/redirects, robots/sitemap observations, canonical,
+Google-applicable robots meta/X-Robots-Tag, hreflang format/targets/reciprocity,
+title/description/H1, exact text duplicate candidates, internal link status,
+sitemap orphan candidates, technical indexability signals and JSON-LD syntax.
+Named HTTP bot directives apply only to that bot: e.g. `robots: noindex` is not
+a generic Googlebot directive; unprefixed `noindex` and `googlebot: noindex` are.
+JS consistency binds exact enrichment items; PSI lab samples stay separate from
+missing field/GSC evidence. No actual indexing or site-wide CWV verdict. Schema
+vocabulary/visible facts/rich-result eligibility remain T20. H1/duplicate/orphan
+findings are review heuristics; absent optional canonical/Schema/alternates can be NA.
+
+Finding: fingerprint, rule/version, result/reason, severity, nullable confidence,
+recommendation, observed/evaluated times, evidence with scoped frontier/snapshot/
+enrichment IDs, fields/observed/expected. Excerpts bounded20 entries/2000 chars/depth6;
+exact source stays linked. Issue group=rule/version; affected URLs are failed findings
+with that rule. Confidence=min evidence, reach=equal-weight affected/discovered URL
+fraction (business importance unavailable); impact/ease=versioned rule heuristics.
+PRD formula uses nonnegative half-up rounding, with persisted inputs/reasons/version.
+P0 only for complete full discovered eligible HTML noindex: >=2 pages, root included,
+all eligible HTML excluded, no uncertain/changed JS sample. Never authorizes a write.
+
+Coverage: subjects/processed, expected/evaluated checks, four state counts,
+known-results ratio, source_complete, complete/reasons. Optional GSC/PSI unknown
+can coexist with complete core coverage; unknown and ratio remain visible. Missing
+required evidence/source gaps/cancel/deadline prevent complete. Complete refers to
+evaluation of the agreed discovered scope, not absence of issues or unknown site URLs.
+
+Comparison: before/after, finding IDs, introduced/resolved/persisting/unchanged/
+inconclusive. Only matched pass/fail can resolve/introduce. Missing URL, unknown,
+NA or mode/registry/enrichment configuration mismatch is inconclusive; a partial
+run cannot resolve an absent URL. Sources keep original coverage.
+Codes: AUDIT_LIVE_DISABLED, AUDIT_SOURCE_NOT_TERMINAL, AUDIT_ENRICHMENT_MISMATCH,
+AUDIT_NOT_RESUMABLE, AUDIT_RESUME_MISMATCH, AUDIT_COMPARE_NOT_TERMINAL,
+AUDIT_REGISTRY_UNAVAILABLE, AUDIT_DEADLINE, AUDIT_INCOMPLETE; foreign404, role403,
+idempotency conflict409. Full coordinated UI/tasks/export/retest remain T09.
+
+Rule semantics checked against primary references on13.12.2026:
+[Google robots meta/X-Robots-Tag](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag),
+[canonical signals](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls),
+[HTTP status and indexing](https://developers.google.com/crawling/docs/troubleshooting/http-status-codes),
+[structured data guidelines](https://developers.google.com/search/docs/appearance/structured-data/sd-policies).
+
+Interrupted reports retain individual findings. Grouped issues finalize only after
+all rule subjects are traversed; consumers must treat issue groups as pending while
+coverage.processed < coverage.subjects, including cancel/deadline interruptions.
