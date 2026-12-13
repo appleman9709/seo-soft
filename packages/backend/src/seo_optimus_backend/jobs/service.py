@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import func, select, text
 
+from seo_optimus_backend.audit.schemas import AuditInput
 from seo_optimus_backend.crawl.schemas import CrawlInput
 from seo_optimus_backend.enrichment.schemas import EnrichInput
 from seo_optimus_backend.identity.repository import AccessError, Repository
@@ -178,6 +179,10 @@ def submit(
         )
 
         initialize_enrichment(repo, job, data)
+    if isinstance(data, AuditInput):
+        from seo_optimus_backend.audit.service import initialize as initialize_audit
+
+        initialize_audit(repo, job, data)
     repo.session.add(
         JobStep(
             workspace_id=project.workspace_id,
@@ -189,6 +194,8 @@ def submit(
             if isinstance(data, CrawlInput)
             else "enrichment"
             if isinstance(data, EnrichInput)
+            else "rules"
+            if isinstance(data, AuditInput)
             else "checkpoint",
             status=JobStatus.QUEUED,
             input_hash=digest,
@@ -220,10 +227,12 @@ def snapshot(job: Job, repo: Repository | None = None) -> JobOut:
             if isinstance(data, CrawlInput)
             else "enrichment"
             if isinstance(data, EnrichInput)
+            else "rules"
+            if isinstance(data, AuditInput)
             else "checkpoint",
             processed=job.processed,
             discovered=int((job.result_ref or {}).get("discovered", 0))
-            if isinstance(data, (CrawlInput, EnrichInput))
+            if isinstance(data, (CrawlInput, EnrichInput, AuditInput))
             else data.units,
             elapsed_seconds=elapsed,
         ),
@@ -290,6 +299,8 @@ def claim(repo: Repository, job: Job) -> UUID | None:
             if job.type == JobType.CRAWL
             else "ENRICH_DEADLINE"
             if job.type == JobType.ENRICH
+            else "AUDIT_DEADLINE"
+            if job.type == JobType.AUDIT
             else "JOB_DEADLINE",
         )
         return None

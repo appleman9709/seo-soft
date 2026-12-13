@@ -1,6 +1,6 @@
 # План реализации SEO Optimus AI
 
-Обновлено: 10.12.2026. T00–T07 DONE. JS/PSI sampling: реализация, проверки и ошибки — 4.19. Следующий T08, не начат.
+Обновлено: 13.12.2026. T00–T07 DONE. T08 IN_PROGRESS: детерминированный rule engine; план и evidence — 4.20.
 
 ## 1. Основание и текущее состояние
 
@@ -1389,6 +1389,29 @@ Sources: [Playwright Docker](https://playwright.dev/docs/docker),
 [PSI API](https://developers.google.com/speed/docs/insights/v5/reference/pagespeedapi/runpagespeed),
 [lab/field and CrUX change](https://developers.google.com/speed/docs/insights/v5/get-started).
 
+### 4.20. T08 — audit rule engine
+
+Дата: 13.12.2026. Исполнитель: Codex. Статус: **IN_PROGRESS**.
+
+План: versioned deterministic FR-02 registry и golden/negative fixtures; immutable
+scoped audit observations/issues, migration0007, API/client; bounded rule batches
+с lease/checkpoint, coverage/unknown, grouping/priority и честное сравнение запусков.
+Затем local checks, migrations/integration, CI и stacked draft PR поверх T07.
+UI/tasks/CSV/retest — T09; live providers/CMS выключены.
+
+Реализованы registry21/t08-v1, all-state findings/evidence, grouping/priority/P0 guard,
+coverage/unknown, bounded comparison, durable SQL batches, scoped API/client,
+FORCE RLS migration0007. Legacy bot/discovery provenance остаётся unknown.
+Проверки: make check PASS (192 unit,57 TS/Node,57 security,1 load; lint/typecheck/
+OpenAPI/secret scan/build); финальный golden33 PASS; full integration67 PASS/1 existing
+opt-in container recreation skipped (229.99s), повторные5 T08 cases PASS (49.78s);
+fresh/previous0006→0007 preservation/metadata drift и renderer capability probe PASS.
+E2E14 PASS (47.6s), LOCAL_APPS_STOPPED; dependency audit advisory0, diagnostics0.
+После уточнения HTML base финальный make check и remote CI пока ожидаются.
+Исправлены reserved ORM registry name, typing, keyword-only fixture transport,
+formatting; обязательная приемка открыта. Ограничения: synthetic observations only,
+Schema syntax (семантика T20), optional GSC unknown; PSI не site-wide CWV.
+
 ## 5. Этапы реализации и условия перехода
 
 Оценки взяты из [ROADMAP.md](./ROADMAP.md): для одного опытного разработчика с Codex, без календарных обязательств. Последовательный диапазон — 17–31 неделя; уточнять после T00 и первых измерений. Возможность независимых ветвей ниже описывает зависимости, а не поручение запускать несколько агентов.
@@ -1493,5 +1516,5 @@ Sources: [Playwright Docker](https://playwright.dev/docs/docker),
 
 **T00–T07 — DONE, 10.12.2026.**
 Реализация, проверки, ошибки и ограничения T06 — 4.18; T07 — 4.19. Следующий
-ID — **T08**, не начат. Production/live providers/CMS не подключались;
+ID — **T08**, IN_PROGRESS с 13.12.2026. Production/live providers/CMS не подключались;
 merge/deploy не выполнялись.

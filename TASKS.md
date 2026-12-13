@@ -1,6 +1,6 @@
 # Backlog разработки SEO Optimus AI
 
-Версия 1.1 | Обновление 10.12.2026: T00–T07 DONE, T08–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
+Версия 1.1 | Обновление 13.12.2026: T00–T07 DONE, T08 IN_PROGRESS, T09–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
 
 ## R0 — Foundation
 | ID | Задача / размер | Depends | Deliverable и acceptance |
@@ -208,6 +208,23 @@
   live/paid PSI via T03, missing field=null, no site-wide CWV verdict;
   production pool/OS scan/lifecycle T35. T08 not started.
 - **Next dependency:** T08 (TODO), не начат.
+
+### T08 — execution status
+
+- **Status:** IN_PROGRESS. **Owner:** Codex. **Started:** 13.12.2026.
+- **Implemented:** registry21/versioned evidence, FR-02 rules, immutable audit runs/
+  findings/groups, priority components/P0 guard, coverage/unknown, bounded compare,
+  durable SQL batches/lease/checkpoint, scoped API/generated client, migration0007.
+- **Checks so far:** make check PASS (192 unit,57 TS/Node,57 security,1 load;
+  lint/typecheck/OpenAPI/secret scan/build); golden33 PASS; integration67 PASS/1 existing
+  opt-in skip (229.99s), final focused T08 cases5 PASS (49.78s); fresh/previous0006→0007/
+  drift/probe PASS; E2E14 PASS (47.6s), LOCAL_APPS_STOPPED; advisory0, diagnostics0.
+  Final make check after HTML base clarification and remote CI pending.
+- **Errors fixed:** reserved ORM registry name, strict typing, keyword-only fixture
+  transport, formatting; bot/discovery provenance added without legacy backfill.
+- **Limits:** synthetic stored observations only; Schema syntax only (T20 semantics),
+  optional GSC unknown, PSI sample is no site-wide CWV, UI/tasks/export/retest T09.
+- **Next dependency:** finish T08 gates; T09 not started.
 
 ## R1 — MVP analytics
 | ID | Задача / размер | Depends | Deliverable и acceptance |

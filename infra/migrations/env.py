@@ -3,6 +3,7 @@
 from alembic import context
 from sqlalchemy import Connection
 
+from seo_optimus_backend.audit import models as audit_models
 from seo_optimus_backend.crawl import models as crawl_models
 from seo_optimus_backend.enrichment import models as enrichment_models
 from seo_optimus_backend.identity.models import Base
@@ -13,6 +14,7 @@ assert jobs_models.Job.metadata is Base.metadata
 assert usage_models.Quote.metadata is Base.metadata
 assert crawl_models.Run.metadata is Base.metadata
 assert enrichment_models.Enrichment.metadata is Base.metadata
+assert audit_models.Audit.metadata is Base.metadata
 
 config = context.config
 target_metadata = Base.metadata

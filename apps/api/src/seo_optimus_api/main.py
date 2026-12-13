@@ -11,6 +11,7 @@ from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 from starlette.responses import Response as StarletteResponse
 
+from seo_optimus_api.audit import router as audit_router
 from seo_optimus_api.crawl import router as crawl_router
 from seo_optimus_api.enrichment import router as enrichment_router
 from seo_optimus_api.identity import router
@@ -59,6 +60,7 @@ def create_app(
     application.include_router(jobs_router)
     application.include_router(crawl_router)
     application.include_router(enrichment_router)
+    application.include_router(audit_router)
     application.include_router(usage_router)
 
     def problem(request: Request, status: int, code: str) -> JSONResponse:

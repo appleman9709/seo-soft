@@ -277,3 +277,27 @@ ref/body; crash recovery/explicit linked retry only readback, same identity, no 
 PUT. Successful items reuse refs. Original raw page_snapshots/graph are unchanged:
 the enrichment item is the versioned rendered/PSI observation surface. Retention raw30d;
 production deletion/pending-body lifecycle remains T35.
+
+## T08 — immutable audit reports
+
+[0007_audit](./infra/migrations/versions/0007_audit.py) follows0006. Adds audit_runs
+(job/crawl/optional enrichment/continuation FKs, registry snapshot/version, source
+completeness, subjects/expected checks), audit_findings (all four results, stable
+URL/rule/version fingerprint, confidence/evidence/recommendation/timestamps, scoped
+frontier/snapshot/enrichment item FKs), audit_issues (one group per rule/version,
+representative finding, affected count, severity, priority, score/components).
+All three FORCE RLS, composite workspace/project FKs, migrate owner, scoped app
+SELECT/INSERT and backup SELECT; runtime UPDATE/DELETE not granted.
+
+One frontier subject per fenced SQL batch. Findings + job cursor/count/event/outbox
+commit together; final aggregate/issue grouping + terminal state are atomic. Crash
+rollback resumes from durable cursor, duplicate delivery cannot append outputs.
+Target observations preload in a bounded scoped query. Linked retry/resume creates
+a new report, safely recomputes local rules, and preserves original source lineage.
+
+Adds nullable crawl_frontier.discovery (seed/link/sitemap/redirect) for orphan
+provenance. Previous rows remain null/unknown, without invented backfill. New HTML
+facts include robots_google separately from historical combined directives; old
+snapshots without agent provenance are unknown. Raw/enrichment facts are not rewritten.
+Fresh/0006→0007/data preservation/metadata drift are gates; normalized retention24mo,
+production deletion remains T35.

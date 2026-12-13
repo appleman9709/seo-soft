@@ -28,6 +28,7 @@ class HTML(HTMLParser):
         self.base: str | None = None
         self.canonicals: list[str] = []
         self.robots: list[str] = []
+        self.robots_google: list[str] = []
         self.hreflang: list[dict[str, str]] = []
         self.headings: list[dict[str, str | int]] = []
         self.links: list[dict[str, object]] = []
@@ -83,6 +84,8 @@ class HTML(HTMLParser):
                 self.description = clean(content, 4000)
             if name in {"robots", "seo-optimus", "googlebot"} and content is not None:
                 self.robots.append(content[:2000])
+                if name in {"robots", "googlebot"}:
+                    self.robots_google.append(content[:2000])
         if tag == "link" and values.get("href"):
             rel = (values.get("rel") or "").lower().split()
             if "canonical" in rel:
@@ -203,6 +206,7 @@ def html(
         "base": parser.base,
         "canonicals": parser.canonicals[:100],
         "robots": parser.robots[:100],
+        "robots_google": parser.robots_google[:100],
         "hreflang": parser.hreflang[:500],
         "headings": parser.headings,
         "jsonld": parser.jsonld,

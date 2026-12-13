@@ -77,6 +77,7 @@ def enqueue(
     base: str | None = None,
     redirects: int = 0,
     optional: bool = False,
+    discovery: str = "link",
 ) -> Frontier | None:
     try:
         url = normalize(value, base)
@@ -91,6 +92,8 @@ def enqueue(
         )
     )
     if prior:
+        if kind == Kind.PAGE and discovery == "sitemap":
+            prior.discovery = "sitemap"
         if prior.url != url:
             raise AccessError("CRAWL_HASH_COLLISION", 409)
         if not optional:
@@ -127,6 +130,7 @@ def enqueue(
         kind=kind,
         state=State.QUEUED,
         depth=depth,
+        discovery=discovery if kind == Kind.PAGE else None,
         attempts=0,
         redirects=redirects,
         optional=optional,
@@ -191,7 +195,7 @@ def initialize(repo: Repository, job: Job, data: CrawlInput) -> None:
         run.bytes_received = previous.bytes_received
         copy_frontier(repo, previous, run)
     else:
-        enqueue(repo, run, run.start_url, Kind.PAGE)
+        enqueue(repo, run, run.start_url, Kind.PAGE, discovery="seed")
         enqueue(
             repo,
             run,
@@ -224,6 +228,7 @@ def copy_frontier(repo: Repository, previous: Run, run: Run) -> None:
             kind=old.kind,
             state=old.state,
             depth=old.depth,
+            discovery=old.discovery,
             attempts=old.attempts,
             redirects=old.redirects,
             optional=old.optional,
@@ -491,7 +496,12 @@ def process(
         index, urls = extract.sitemap(body)
         for url in urls:
             enqueue(
-                repo, run, url, Kind.SITEMAP if index else Kind.PAGE, base=row.fetch_url
+                repo,
+                run,
+                url,
+                Kind.SITEMAP if index else Kind.PAGE,
+                base=row.fetch_url,
+                discovery="sitemap",
             )
     else:
         source = page(repo, run, row.url)
@@ -516,6 +526,7 @@ def process(
                         Kind.PAGE,
                         row.depth,
                         redirects=row.redirects + 1,
+                        discovery="redirect",
                     )
                     is None
                 ):

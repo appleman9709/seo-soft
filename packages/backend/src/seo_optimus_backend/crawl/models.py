@@ -68,6 +68,7 @@ class Frontier(ProjectChild, Base):
     kind: Mapped[str] = mapped_column(String(16))
     state: Mapped[str] = mapped_column(String(16), server_default="queued")
     depth: Mapped[int]
+    discovery: Mapped[str | None] = mapped_column(String(16))
     attempts: Mapped[int] = mapped_column(server_default="0")
     redirects: Mapped[int] = mapped_column(server_default="0")
     optional: Mapped[bool] = mapped_column(server_default="false")

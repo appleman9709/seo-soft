@@ -188,3 +188,15 @@ crash/unknown PUT readback, original/terminal immutability, RLS/FK/idempotency/
 viewer/revocation. No live HTTP/Google calls. make test-integration builds/probes
 renderer; offline make check never opens Docker. Capability failure fails the gate,
 not an ignored test. Migration suite includes fresh and previous0005→0006 preservation.
+
+## T08 deterministic audit
+
+[Golden rules](./unit/test_audit_rules.py): missing/NA, bot scopes, canonical conflict/
+base, hreflang, HTTP/redirect loops, duplicate/orphan candidates, JSON-LD syntax,
+JS/PSI unknown, PRD score thresholds and no false comparison resolution.
+[Integration](./integration/test_audit_runtime.py): actual SQL/RLS/S3 source crawl,
+all result coverage, systemic P0/partial guard, grouped priority evidence, bounded
+comparison, cancel/resume/deadline, crash rollback/lease recovery/duplicate delivery,
+idempotency/roles/FK/missing scope/worker revocation; real T06→T07→T08 observations.
+Fresh and previous0006→0007 preserve enrichment/frontier and unknown legacy provenance.
+All fixtures explicitly synthetic, no live providers/LLM/CMS; audit UI E2E is T09.

@@ -296,4 +296,21 @@ acceptance before live T13; public browsing is not claimed.
 PSI async read protocol + strict lab/field parser has a closed synthetic implementation,
 no Google calls/API key/charge. Live/paid registration must use T03 quote/reservation/
 receipt/privacy gates. URL/origin field observations stay separate from lab; missing
-CrUX null, no site-wide CWV verdict. Rules/audit UX remain T08/T09.
+CrUX null, no site-wide CWV verdict. Audit rules are T08 below; UX remains T09.
+
+## T08 — deterministic rules over immutable sources
+
+[Audit](./packages/backend/src/seo_optimus_backend/audit/) is a SQL-only job handler
+over exact terminal crawl/optional enrichment. Registry t08-v1 declares versions,
+required observations, expected results and recommendations. Every pass/fail/
+unknown/NA persists with scoped evidence/time; failed rules group with saved PRD
+priority inputs. No LLM, outbound requests, guessed metrics or site mutations.
+
+One frontier subject per delivery plus final aggregate. Lease and transaction fence
+findings/checkpoint/events; restart continues from durable UUID cursor. Target facts
+preload in one bounded query. Missing coverage is partial; optional missing GSC stays
+visible unknown, quick never claims a complete unknown site. Comparison uses bounded
+FULL JOIN over prefiltered runs; missing/unknown/NA or cohort mismatch cannot resolve.
+[API contracts](./API.md#t08--deterministic-audit-reports-13122026) distinguish current
+rule computation from future coordinated UI/tasks/export/retest T09; 500/5000 URL
+benchmarks and consented public input remain T13.
