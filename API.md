@@ -484,3 +484,7 @@ Rule semantics checked against primary references on13.12.2026:
 [canonical signals](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls),
 [HTTP status and indexing](https://developers.google.com/crawling/docs/troubleshooting/http-status-codes),
 [structured data guidelines](https://developers.google.com/search/docs/appearance/structured-data/sd-policies).
+
+Interrupted reports retain individual findings. Grouped issues finalize only after
+all rule subjects are traversed; consumers must treat issue groups as pending while
+coverage.processed < coverage.subjects, including cancel/deadline interruptions.
