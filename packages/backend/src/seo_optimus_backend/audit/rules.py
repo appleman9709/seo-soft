@@ -21,7 +21,7 @@ from seo_optimus_backend.crawl.urls import digest, normalize
 from seo_optimus_backend.enrichment.selection import render_reason
 from seo_optimus_backend.safe_fetch import FetchError
 
-VERSION = "t08-v1"
+VERSION = "t08-v2"
 
 
 @dataclass(frozen=True)
@@ -327,7 +327,7 @@ def noindex(values: object, *, header: bool = False) -> bool | None:
                     "max-image-preview",
                     "max-video-preview",
                 }:
-                    applicable = bot.strip() in {"googlebot", "robots"}
+                    applicable = bot.strip() == "googlebot"
                     part = directive
             if applicable:
                 chunks.append(part)

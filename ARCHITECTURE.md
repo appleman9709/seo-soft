@@ -301,7 +301,7 @@ CrUX null, no site-wide CWV verdict. Audit rules are T08 below; UX remains T09.
 ## T08 — deterministic rules over immutable sources
 
 [Audit](./packages/backend/src/seo_optimus_backend/audit/) is a SQL-only job handler
-over exact terminal crawl/optional enrichment. Registry t08-v1 declares versions,
+over exact terminal crawl/optional enrichment. Registry t08-v2 declares versions,
 required observations, expected results and recommendations. Every pass/fail/
 unknown/NA persists with scoped evidence/time; failed rules group with saved PRD
 priority inputs. No LLM, outbound requests, guessed metrics or site mutations.

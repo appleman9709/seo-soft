@@ -1399,7 +1399,7 @@ scoped audit observations/issues, migration0007, API/client; bounded rule batche
 Затем local checks, migrations/integration, CI и stacked draft PR поверх T07.
 UI/tasks/CSV/retest — T09; live providers/CMS выключены.
 
-Реализованы registry21/t08-v1, all-state findings/evidence, grouping/priority/P0 guard,
+Реализованы registry21/t08-v2, all-state findings/evidence, grouping/priority/P0 guard,
 coverage/unknown, bounded comparison, durable SQL batches, scoped API/client,
 FORCE RLS migration0007. Legacy bot/discovery provenance остаётся unknown.
 Проверки: make check PASS (192 unit,57 TS/Node,57 security,1 load; lint/typecheck/
@@ -1407,7 +1407,13 @@ OpenAPI/secret scan/build); финальный golden33 PASS; full integration67
 opt-in container recreation skipped (229.99s), повторные5 T08 cases PASS (49.78s);
 fresh/previous0006→0007 preservation/metadata drift и renderer capability probe PASS.
 E2E14 PASS (47.6s), LOCAL_APPS_STOPPED; dependency audit advisory0, diagnostics0.
-После уточнения HTML base финальный make check и remote CI пока ожидаются.
+Final check после HTML base: 193 unit/57 TS/57 security/1 load PASS. Push CI
+[49074547750](https://github.com/appleman9709/seo-soft/actions/runs/49074547750)
+на6a805b2: checks/local-stack PASS (integration67/1skip, E2E14, cleanup).
+Draft [PR31](https://github.com/appleman9709/seo-soft/pull/31) открыт поверх T07.
+Финальный review выявил named X-Robots-Tag bot=`robots`: он не относится к Googlebot.
+Allowlist исправлен, regression case добавлен; registry version повышена доt08-v2,
+чтобы исключить смешивание правил при восстановлении старого job. Проверки/CI fix pending.
 Исправлены reserved ORM registry name, typing, keyword-only fixture transport,
 formatting; обязательная приемка открыта. Ограничения: synthetic observations only,
 Schema syntax (семантика T20), optional GSC unknown; PSI не site-wide CWV.

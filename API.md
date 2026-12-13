@@ -443,10 +443,12 @@ cancel/SSE/poll/retry apply. Resume/retry recomputes local rules with no externa
 side effects; original reports remain immutable. Additional URL collection requires
 separate crawl continuation and a new audit over its source.
 
-Registry t08-v1 covers status/redirects, robots/sitemap observations, canonical,
+Registry t08-v2 covers status/redirects, robots/sitemap observations, canonical,
 Google-applicable robots meta/X-Robots-Tag, hreflang format/targets/reciprocity,
 title/description/H1, exact text duplicate candidates, internal link status,
 sitemap orphan candidates, technical indexability signals and JSON-LD syntax.
+Named HTTP bot directives apply only to that bot: e.g. `robots: noindex` is not
+a generic Googlebot directive; unprefixed `noindex` and `googlebot: noindex` are.
 JS consistency binds exact enrichment items; PSI lab samples stay separate from
 missing field/GSC evidence. No actual indexing or site-wide CWV verdict. Schema
 vocabulary/visible facts/rich-result eligibility remain T20. H1/duplicate/orphan

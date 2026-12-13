@@ -174,6 +174,7 @@ def test_status_robots_redirects_and_targets_golden() -> None:
         ("noindex", True),
         ("googlebot: none", True),
         ("bingbot: noindex", False),
+        ("robots: noindex", False),
         ("bingbot: noindex, nofollow", False),
         ("bingbot: nofollow, googlebot: noindex", True),
         ("max-snippet: 0", False),
