@@ -302,7 +302,7 @@ snapshots without agent provenance are unknown. Raw/enrichment facts are not rew
 Fresh/0006→0007/data preservation/metadata drift are gates; normalized retention24mo,
 production deletion remains T35.
 
-## T09 — tasks (in progress)
+## T09 — tasks
 
 [0008_tasks](./infra/migrations/versions/0008_tasks.py) adds `seo_tasks` and
 `task_comments`, both project-scoped FORCE RLS with composite FKs to the issue/task.

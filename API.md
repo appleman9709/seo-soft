@@ -490,7 +490,7 @@ Interrupted reports retain individual findings. Grouped issues finalize only aft
 all rule subjects are traversed; consumers must treat issue groups as pending while
 coverage.processed < coverage.subjects, including cancel/deadline interruptions.
 
-### T09 — audit export and report slice (in progress)
+### T09 — audit export and report slice
 
 `GET /p/audits/{id}/export`: R; UUID cursor and limit default50/max200, optional
 severity/priority/rule_id/exact observed URL/task_status filters identical to issue
@@ -503,7 +503,7 @@ quoting protects commas, quotes and newlines. The browser proxy exposes a page o
 The UI labels fixture reports and preserves partial/unknown states; export covers
 one bounded page, not an unbounded complete dataset.
 
-### T09 — task slice (in progress)
+### T09 — task slice
 
 `POST /p/tasks` (E) accepts `{issue_id}` and creates at most one task per project
 and issue; a repeated request returns the existing task. The issue is resolved in
@@ -519,7 +519,7 @@ up to4000 characters; same key/body/author/task replays, different request409.
 UI connects a task to its issue, allows status/assignee/comment edits for editors,
 and paginates comments and tasks. Task output includes the associated `audit_id`.
 
-### T09 — coordinated synthetic audit flow (in progress)
+### T09 — coordinated synthetic audit flow
 
 `POST /p/audit-flows/quote` (E) validates the fixture request and returns effective
 HTML/JS/PSI limits; quick mode caps them at 500/20/5. This is an informational

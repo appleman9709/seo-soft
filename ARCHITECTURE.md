@@ -315,7 +315,7 @@ FULL JOIN over prefiltered runs; missing/unknown/NA or cohort mismatch cannot re
 standalone rule computation from the coordinated fixture UI described below;
 500/5000 URL benchmarks and consented public input remain T13.
 
-## T09 — coordinated fixture audit (in progress)
+## T09 — coordinated fixture audit
 
 An `audit.flow` parent coordinates the existing crawl, sampled enrichment and rule
 jobs. A fenced worker transaction creates each child and persists its ID in the
