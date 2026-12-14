@@ -122,7 +122,7 @@ def test_transaction_failure_rolls_back_and_retry_recovers(database: str) -> Non
         command.upgrade(config, "head")
         assert (
             MigrationContext.configure(connection).get_current_revision()
-            == "0007_audit"
+            == "0008_tasks"
         )
 
 
@@ -143,7 +143,7 @@ def test_unknown_revision_fails_closed(database: str) -> None:
     with migration_connection(settings, database) as connection:
         assert (
             MigrationContext.configure(connection).get_current_revision()
-            == "0007_audit"
+            == "0008_tasks"
         )
 
 
@@ -299,6 +299,50 @@ def test_audit_upgrade_from_previous_preserves_enrichment(database: str) -> None
                 {"table": table},
             ).one()
             assert enabled and forced
+        command.check(config)
+
+
+def test_tasks_upgrade_preserves_audit_report(database: str) -> None:
+    with migration_connection(LocalServices(ROOT), database) as connection:
+        config = migration_config(ROOT)
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0007_audit")
+        reference = uuid4()
+        statements = [
+            "INSERT INTO users(id,issuer,oidc_sub) VALUES(:id,'synthetic-t09','old')",
+            "INSERT INTO workspaces(id,owner_id,name,timezone) "
+            "VALUES(:id,:id,'synthetic','UTC')",
+            "INSERT INTO projects(id,workspace_id,name,primary_url,"
+            "timezone,default_locale) "
+            "VALUES(:id,:id,'synthetic','https://example.com/','UTC','en')",
+            "INSERT INTO jobs(id,workspace_id,project_id,type,status,payload,"
+            "requested_by,"
+            "request_id,idempotency_key,request_hash,available_at) "
+            "VALUES(:id,:id,:id,'crawl.html','succeeded','{}',:id,:id,:id,'old',now())",
+            "INSERT INTO crawl_runs(id,workspace_id,project_id,job_id,start_url,hosts,"
+            "source,mode,limits) VALUES(:id,:id,:id,:id,'https://example.com/',"
+            "'[\"example.com\"]','synthetic','full','{}')",
+            "INSERT INTO audit_runs(id,workspace_id,project_id,job_id,crawl_run_id,"
+            "registry_version,mode,source_complete,subjects,expected,rules_snapshot) "
+            "VALUES(:id,:id,:id,:id,:id,'t08-v2','full',true,1,1,'[]')",
+        ]
+        for statement in statements:
+            connection.execute(text(statement), {"id": reference})
+        command.upgrade(config, "head")
+        assert connection.execute(
+            text(
+                "SELECT registry_version,source_complete FROM audit_runs WHERE id=:id"
+            ),
+            {"id": reference},
+        ).one() == ("t08-v2", True)
+        for table in ("seo_tasks", "task_comments"):
+            assert connection.execute(
+                text(
+                    "SELECT relrowsecurity AND relforcerowsecurity "
+                    "FROM pg_class WHERE relname=:name"
+                ),
+                {"name": table},
+            ).scalar_one()
         command.check(config)
 
 

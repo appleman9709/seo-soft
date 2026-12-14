@@ -124,6 +124,8 @@ def retry_job(
     original = get_job(repo, project_id, job_id)
     if original.type == JobType.CRAWL:
         raise AccessError("CRAWL_RESUME_REQUIRED", 409)
+    if original.type == JobType.FLOW:
+        raise AccessError("FLOW_RESUME_REQUIRED", 409)
     payload: JobInput = (
         CheckpointInput.model_validate(original.payload)
         if original.type == JobType.CHECKPOINT

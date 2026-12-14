@@ -1,6 +1,6 @@
 # План реализации SEO Optimus AI
 
-Обновлено: 13.12.2026. T00–T08 DONE. Audit rule engine: реализация, проверки и ошибки — 4.20. Следующий T09, не начат.
+Обновлено: 14.12.2026. T00–T09 DONE. Приёмка T09 и CI — 4.21. Следующий шаг — T10 (TODO).
 
 ## 1. Основание и текущее состояние
 
@@ -1445,6 +1445,144 @@ Interrupted runs сохраняют findings; issue groups финализиру�
 Coordinated audit UI/tasks/CSV/retest — T09; 500/5000 benchmarks/live consent — T13;
 production lifecycle — T35. Следующий **T09 (TODO)**, не начат.
 
+### 4.21. T09 — audit UI и задачи
+
+Дата: 13.12.2026. Исполнитель: Codex. Статус: **IN_PROGRESS**.
+
+План: согласовать контракты текущего pipeline с UX; добавить безопасный bounded
+CSV export и экраны отчёта, затем выполнить полный audit flow, задачи, retest,
+проверки доступности и изоляции. Отмечать отдельно незакрытые критерии и ошибки.
+Live crawl/providers/CMS остаются выключены; следующий T10 не начинать.
+
+Реализован частичный вертикальный срез: read-only экран synthetic отчёта,
+постраничная история и проблемы с фильтром severity, статус/coverage/elapsed/ETA,
+детали evidence/recommendation, CSV текущей страницы. Endpoint экспорта повторно
+авторизует проект, ограничивает страницы 200 и фильтры, CSV экранирует формулы;
+browser proxy ограничивает страницы 50, session остаётся server-side. API и
+generated OpenAPI client обновлены. Экраны безопасно отображают evidence как текст.
+
+Проверки 13.12.2026: focused unit+integration — **16 passed**, включая CSV injection,
+пагинацию, 401/404/cross-project и существующие T08 сценарии; `make test-e2e` —
+**15 passed**, включая synthetic partial report/evidence/CSV/axe 375 px;
+LOCAL_APPS_STOPPED. `make typecheck`, `pnpm lint`, `make openapi-check`,
+`make test-security` (57), `make test-load` (1), `make secret-scan`, build из E2E
+и editor diagnostics — PASS. Миграции не добавлялись.
+
+Ошибки: ESLint no-base-to-string для evidence исправлен явной проверкой типов;
+первый новый E2E не дождался login redirect — исправлено, полный E2E повторно PASS.
+`make check` трижды: **204 passed, 1 failed** — существующий
+`tests/unit/test_local_commands.py::test_terminate_stops_descendant_after_leader_exit`
+получает `PermissionError: [Errno 1] Operation not permitted` при `os.killpg`; тот же
+тест отдельно прошёл. Проблема не устранена, полный check и CI не заявляются зелёными.
+
+Не закрыты обязательные критерии T09: coordinated full/quick quote и запуск pipeline,
+возобновление crawl с изменёнными лимитами, операции задач (создание/назначение/
+статус/комментарии), retest, UI сравнения, остальные фильтры и E2E issue-to-task.
+Текущий CSV — отдельная ограниченная страница, не весь объём; status **IN_PROGRESS**.
+Изменения остаются в рабочем дереве, PR/commit для T09 не создавался. Следующий
+шаг — завершить эти критерии и повторить полный check/integration/E2E/CI.
+
+#### Продолжение T09 — задачи из находок (13.12.2026)
+
+Добавлены [task API](./apps/api/src/seo_optimus_api/tasks.py),
+[модели и схемы](./packages/backend/src/seo_optimus_backend/tasks/) и
+[миграция 0008](./infra/migrations/versions/0008_tasks.py): одна задача на issue,
+создание, bounded list, статус/назначение с `If-Match`, append-only комментарии с
+idempotency key. Изоляция: scoped composite FK/FORCE RLS, ограниченный UPDATE,
+повторная проверка роли, узкая проверка активного назначения и на уровне RLS.
+Из evidence UI можно создать задачу, изменить её статус/исполнителя и добавлять/
+листать комментарии; server actions проверяют Origin, текст выводится без HTML.
+Исходные отчёты не изменяются. Контракты API/DATABASE/SECURITY/DESIGN уточнены.
+
+Проверки этого среза: `make check` **PASS** — 205 Python unit, 4 contracts +53 web,
+57 security, 1 load, lint/typecheck/OpenAPI/secret-scan/build. Ранее возникший
+`PermissionError` теста процесса на повторном полном запуске не воспроизвёлся;
+причина не установлена. Интеграционные тесты задач и миграций **11 passed**,
+включая fresh/0007→0008, drift, RLS, чужой проект, viewer/editor, stale version,
+некорректное назначение, повтор комментария и неизменность исходного отчёта.
+`make test-e2e` **15 passed** на сборке с issue-to-task; затем focused E2E на
+финальной сборке **1 passed**, LOCAL_APPS_STOPPED. `make test-integration` —
+**69 passed, 1 skipped** (239 с); opt-in пересоздание контейнеров пропущено,
+renderer sandbox/network-none probe PASS. CI для незавершённого T09 не запускался.
+
+Ещё не закрыты coordinated full/quick quote/start/resume, retest, UI сравнения,
+полный список задач/оставшиеся фильтры и общий CI; CSV по-прежнему по странице.
+Статус T09 остаётся **IN_PROGRESS**, T10 не начат. Изменения в рабочем дереве;
+публикация/merge/deploy в этом срезе не выполнялись.
+
+#### Продолжение T09 — координация аудита и retest (14.12.2026)
+
+Добавлен durable synthetic-only `audit.flow`: предварительная оценка full/quick
+без выдуманной цены, запуск и наблюдение стадий crawl/enrichment/rules, отмена и
+новое связанное продолжение с сохранением исходного отчёта. Создание дочернего
+задания и запись его ID атомарны; worker повторно проверяет права, а неопределённая
+запись enrichment останавливает resume до reconciliation. Добавлены retest исходной
+находки, сравнение отчётов с unknown/inconclusive, отдельный список задач и фильтры
+severity/priority/rule/URL/статус задачи; CSV применяет те же фильтры и остаётся
+постраничным. Detail показывает evidence и постраничный список затронутых URL.
+Контракты API, архитектуры, БД, безопасности и UX обновлены; API/client сгенерированы.
+
+Проверки: итоговый `make check` **PASS** после UI-дополнения и всех тестов:
+207 Python unit, 4 contracts + 54 web, security57, load1, lint/types/OpenAPI,
+secret-scan и build; editor diagnostics без ошибок. Focused integration
+coordinator/task/filter — **4 passed**, включая partial,
+resume, ретест, изоляцию, отзыв прав, crash/recovery, отмену и совпадение фильтров
+таблицы/CSV. Отдельная проверка неопределённой записи: **1 passed**, resume
+отклонён с `FLOW_RECONCILE_REQUIRED` без повторной записи. Полный
+`make test-integration` — **72 passed, 1 skipped** (273,60 с), включая миграцию,
+fresh/upgrade и renderer sandbox/network-none; пересоздание контейнеров требует
+явного opt-in. Новая проверка неопределённой записи добавлена после начала этого
+полного прогона и выполнена отдельно. Повторный `make test-e2e` — **15 passed**,
+LOCAL_APPS_STOPPED; аудит с axe и проверкой отсутствия горизонтального overflow
+на 1440/768/375 px, включая quote, partial, comparison, issue-to-task и retest.
+
+Ошибки, исправленные при разработке: потеря JSON checkpoint после SQL flush могла
+создавать повторные дочерние задания — ссылки теперь сохраняются новым dict в той
+же транзакции, regression проверяет единственность каждого child; первый браузерный
+тест не находил select по label и зависал на cleanup — селектор и таймаут cleanup
+исправлены. В первом полном E2E после добавления фильтра статус задачи тест выбрал
+фильтр вместо поля задачи: **14 passed, 1 failed**; селектор уточнён, повторный
+полный прогон прошёл. Первая финальная проверка остановилась на форматировании нового теста;
+ruff format исправил файл и следующий `make check` прошёл. Предыдущий intermittent
+`PermissionError` теста process group в этом полном запуске не воспроизвёлся;
+причина прежнего сбоя остаётся неизвестной.
+
+T09 остаётся **IN_PROGRESS** до завершения обязательной приёмки и CI; для этого
+среза remote CI не запускался. Доступен только явно помеченный synthetic flow:
+live crawl/провайдеры и CMS не включены; допуск публичного обхода относится к T13.
+CSV выдаёт ограниченную страницу. Изменения находятся в рабочем дереве, PR/commit
+не создавался; merge/deploy не выполнялись. Задача T10 не начата.
+
+#### Приёмка T09 (14.12.2026)
+
+Перед публикацией проверены состав изменений (48 файлов), отсутствие локальных
+секретов и точное совпадение дерева Git с проверенной локальной версией.
+[Draft PR №32](https://github.com/appleman9709/seo-soft/pull/32) открыт поверх T08;
+коммит реализации — `0499926484100aaa27ab1cb5daba0d25eb62de15`.
+
+Дополнительная локальная проверка в Chromium: full-аудит с лимитом 2 HTML и без
+JS/PSI дошёл до partial. По ссылке «Продолжить» сохранены ID и режим; после
+увеличения лимита до 4, новой оценки и запуска получены новые ID задания и
+отчёта. Ответ API для исходного отчёта совпал с сохранённым до продолжения.
+**1 passed** (59,4 с), `MIGRATION_OK`, `LOCAL_APPS_STOPPED`. Первый запуск
+окружения остановился из-за отсутствующего сокета выключенной Colima; существующий
+профиль запущен. Временной конфигурации Playwright требовался режим ES modules;
+после его включения сценарий прошёл без изменений приложения.
+
+**Статус: DONE, 14.12.2026.** Для коммита реализации прошли
+[CI ветки](https://github.com/appleman9709/seo-soft/actions/runs/49259673595) и
+[CI PR](https://github.com/appleman9709/seo-soft/actions/runs/49259702253):
+в каждом `checks` и `local-stack` завершились с **success**. Ubuntu: 207 Python unit,
+4 contracts, 54 web, 57 security, 1 load; сборка, OpenAPI, проверка секретов и
+зависимостей прошли. В полном интеграционном наборе **73 passed, 1 skipped**:
+это включает регрессию неопределённой записи; пропущено только opt-in пересоздание
+контейнеров. Renderer probe прошёл, Chromium E2E — **15 passed**, локальные
+процессы тестов остановлены. Новых ошибок приложения при финальной приёмке нет.
+
+Границы приёмки: полный и быстрый режимы проверены на явно синтетических данных;
+CSV экспортирует отфильтрованную страницу. Live-пилот остаётся в T13. PR открыт
+черновиком, без merge/deploy. Следующий ID — **T10 (TODO)**, не начат.
+
 ## 5. Этапы реализации и условия перехода
 
 Оценки взяты из [ROADMAP.md](./ROADMAP.md): для одного опытного разработчика с Codex, без календарных обязательств. Последовательный диапазон — 17–31 неделя; уточнять после T00 и первых измерений. Возможность независимых ветвей ниже описывает зависимости, а не поручение запускать несколько агентов.
@@ -1547,7 +1685,7 @@ production lifecycle — T35. Следующий **T09 (TODO)**, не начат
 
 После каждого Txx обновлять шаблон статуса в [TASKS.md](./TASKS.md): status, owner, даты, acceptance evidence, измененные файлы, ограничения и следующая зависимость. При незакрытой обязательной приемке задача остается IN_PROGRESS или BLOCKED с объяснением; готовность отдельных частей не равна DONE.
 
-**T00–T08 — DONE, 13.12.2026.**
-Реализация, проверки, ошибки и ограничения T06 — 4.18; T07 — 4.19; T08 — 4.20.
-Следующий ID — **T09**, не начат. Production/live providers/CMS не подключались;
+**T00–T09 — DONE, 14.12.2026.**
+Реализация, проверки, ошибки и ограничения T06 — 4.18; T07 — 4.19; T08 — 4.20; T09 — 4.21.
+Следующий ID — **T10**, TODO. Production/live providers/CMS не подключались;
 merge/deploy не выполнялись.

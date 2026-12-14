@@ -62,6 +62,13 @@ Dashboard (desktop):
 ```
 Audit detail: title + run mode/date/coverage; status and duration; issue table with severity, priority, rule, URLs, confidence, status, create task. Click issue opens drawer with evidence (URL, snapshot/time, observed value, expected, raw excerpt safely escaped), suggested fix, affected list and retest. Partial banner shows e.g. 420/500 discovered, skipped reason, resume with revised scope/budget CTA; unknown remains unknown. Show elapsed time, live stage and coverage, ETA only when estimable. Clearly label quick as scoped, not complete-site coverage. No countdown by default.
 
+T09: synthetic full/quick scope estimate and launch, cancellation and
+linked resume are available. Reports show coverage/reasons, elapsed/nullable ETA,
+filtered issue groups, escaped evidence and affected URLs. Comparison preserves
+unknown outcomes; retest starts a new fixture audit. CSV downloads one bounded page.
+Tasks can be created from issues, assigned, updated, commented on and listed.
+Public crawl admission remains a separate T13 gate.
+
 Content editor: left brief and sources, center rich-text/Markdown editor (sanitized), right QA checklist and metadata/Schema/link suggestions. Autosave creates draft version; show saved state, conflict if ETag changed. Diff mode before/after with added/removed text and explicit page URL; preview sandbox; no arbitrary script. CTA Submit for review, Approve, Apply separated by role. QA blocked must show exact claim and source missing; no publish button while blocked.
 
 Rank tracker: trend line by keyword/competitor, filters market/device/time, grouped table with previous/current/delta/checked_at; display dash for unknown, `>N` only successful not-in-depth. Export current filtered dataset. Schedule settings: count expanded check units per month and quote range before save.

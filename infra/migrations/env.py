@@ -8,6 +8,7 @@ from seo_optimus_backend.crawl import models as crawl_models
 from seo_optimus_backend.enrichment import models as enrichment_models
 from seo_optimus_backend.identity.models import Base
 from seo_optimus_backend.jobs import models as jobs_models
+from seo_optimus_backend.tasks import models as tasks_models
 from seo_optimus_backend.usage import models as usage_models
 
 assert jobs_models.Job.metadata is Base.metadata
@@ -15,6 +16,7 @@ assert usage_models.Quote.metadata is Base.metadata
 assert crawl_models.Run.metadata is Base.metadata
 assert enrichment_models.Enrichment.metadata is Base.metadata
 assert audit_models.Audit.metadata is Base.metadata
+assert tasks_models.Task.metadata is Base.metadata
 
 config = context.config
 target_metadata = Base.metadata

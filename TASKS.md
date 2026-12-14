@@ -1,6 +1,6 @@
 # Backlog разработки SEO Optimus AI
 
-Версия 1.1 | Обновление 13.12.2026: T00–T08 DONE, T09–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
+Версия 1.1 | Обновление 14.12.2026: T00–T09 DONE, T10–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
 
 ## R0 — Foundation
 | ID | Задача / размер | Depends | Deliverable и acceptance |
@@ -241,6 +241,24 @@
   groups finalize after traversal; UI/tasks/export/retest T09; benchmarks/consent T13;
   production lifecycle T35. No live providers/LLM/CMS.
 - **Next dependency:** T09 (TODO), not started.
+
+### T09 — execution status
+
+- **Status:** DONE. **Owner:** Codex. **Started:** 13.12.2026. **Closed:** 14.12.2026.
+- **Done slices:** synthetic full/quick estimate, durable coordinated flow with
+  cancel/resume, retest and comparison; reports, evidence/coverage/affected URLs,
+  filtered bounded CSV; issue-to-task creation, assignment/status, comments and
+  paginated task list. Migration0008 adds forced RLS and scoped FKs/assignees.
+- **Checks:** final `make check` PASS (207 Python, 4 contracts + 54 web,
+  security57, load1, lint/types/OpenAPI/secret/build); integration72 PASS/1 opt-in
+  skip plus separate uncertain-write rejection1 PASS; E2E15 PASS after selector
+  fix, including axe at 1440/768/375, LOCAL_APPS_STOPPED. Prior process-group
+  PermissionError did not recur; root cause unconfirmed. Details and earlier failed
+  runs: [Plan 4.21](./Plan.md#421-t09--audit-ui-и-задачи).
+- **Remote acceptance:** [draft PR 32](https://github.com/appleman9709/seo-soft/pull/32); [push CI](https://github.com/appleman9709/seo-soft/actions/runs/49259673595) and [PR CI](https://github.com/appleman9709/seo-soft/actions/runs/49259702253) passed both jobs on `0499926`: integration73/1 opt-in skip, E2E15. Additional local Chromium full→partial→resume passed and preserved the original report.
+- **Scope:** only explicitly synthetic audits enabled.
+  CSV covers one bounded page. Production/live and paid providers are not enabled.
+- **Next ID:** T10 (TODO); not started.
 
 ## R1 — MVP analytics
 | ID | Задача / размер | Depends | Deliverable и acceptance |

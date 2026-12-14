@@ -12,11 +12,13 @@ from starlette.responses import JSONResponse
 from starlette.responses import Response as StarletteResponse
 
 from seo_optimus_api.audit import router as audit_router
+from seo_optimus_api.audit_flow import router as audit_flow_router
 from seo_optimus_api.crawl import router as crawl_router
 from seo_optimus_api.enrichment import router as enrichment_router
 from seo_optimus_api.identity import router
 from seo_optimus_api.jobs import router as jobs_router
 from seo_optimus_api.limits import BodyLimit
+from seo_optimus_api.tasks import router as tasks_router
 from seo_optimus_api.usage import router as usage_router
 from seo_optimus_backend import APPLICATION_NAME
 from seo_optimus_backend.config import load_settings
@@ -58,9 +60,11 @@ def create_app(
     )
     application.include_router(router)
     application.include_router(jobs_router)
+    application.include_router(tasks_router)
     application.include_router(crawl_router)
     application.include_router(enrichment_router)
     application.include_router(audit_router)
+    application.include_router(audit_flow_router)
     application.include_router(usage_router)
 
     def problem(request: Request, status: int, code: str) -> JSONResponse:
