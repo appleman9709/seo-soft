@@ -2,10 +2,11 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Response
-from sqlalchemy import select
+from sqlalchemy import Select, select
 
 from seo_optimus_api.identity import Cursor, Limit, Repo
 from seo_optimus_api.jobs import Key, accepted
+from seo_optimus_backend.audit.export import issue_csv
 from seo_optimus_backend.audit.models import Audit, Finding, Issue
 from seo_optimus_backend.audit.schemas import (
     AuditInput,
@@ -31,6 +32,8 @@ from seo_optimus_backend.identity.schemas import Page, Problem
 from seo_optimus_backend.jobs.models import Job
 from seo_optimus_backend.jobs.schemas import JobOut
 from seo_optimus_backend.jobs.service import submit
+from seo_optimus_backend.tasks.models import Task
+from seo_optimus_backend.tasks.schemas import Status as TaskStatus
 
 router = APIRouter(
     prefix="/api/v1/projects/{project_id}",
@@ -39,6 +42,49 @@ router = APIRouter(
     },
 )
 RuleFilter = Annotated[str | None, Query(max_length=64, pattern=r"^[a-z]+\.[a-z]+$")]
+URLFilter = Annotated[str | None, Query(min_length=1, max_length=2048)]
+
+
+def issue_query(
+    run_id: UUID,
+    cursor: UUID | None,
+    severity: Severity | None,
+    priority: Priority | None,
+    rule_id: str | None,
+    url: str | None,
+    task_status: TaskStatus | None,
+) -> Select[Issue]:
+    query = select(Issue).where(Issue.audit_id == run_id)
+    if cursor:
+        query = query.where(Issue.id > cursor)
+    if severity:
+        query = query.where(Issue.severity == severity)
+    if priority:
+        query = query.where(Issue.priority == priority)
+    if rule_id:
+        query = query.where(Issue.rule_id == rule_id)
+    if url:
+        query = query.where(
+            select(Finding.id)
+            .where(
+                Finding.audit_id == Issue.audit_id,
+                Finding.rule_id == Issue.rule_id,
+                Finding.result == Result.FAIL,
+                Finding.url == url,
+            )
+            .exists()
+        )
+    if task_status:
+        query = query.where(
+            select(Task.id)
+            .where(
+                Task.issue_id == Issue.id,
+                Task.project_id == Issue.project_id,
+                Task.status == task_status,
+            )
+            .exists()
+        )
+    return query
 
 
 @router.post(
@@ -154,17 +200,11 @@ def issues(
     severity: Severity | None = None,
     priority: Priority | None = None,
     rule_id: RuleFilter = None,
+    url: URLFilter = None,
+    task_status: TaskStatus | None = None,
 ) -> Page[IssueOut]:
     run = get_audit(repo, project_id, audit_id)
-    query = select(Issue).where(Issue.audit_id == run.id)
-    if cursor:
-        query = query.where(Issue.id > cursor)
-    if severity:
-        query = query.where(Issue.severity == severity)
-    if priority:
-        query = query.where(Issue.priority == priority)
-    if rule_id:
-        query = query.where(Issue.rule_id == rule_id)
+    query = issue_query(run.id, cursor, severity, priority, rule_id, url, task_status)
     rows = list(repo.session.scalars(query.order_by(Issue.id).limit(limit + 1)))
     return Page(
         items=[issue_output(repo, row) for row in rows[:limit]],
@@ -185,6 +225,45 @@ def issue(project_id: UUID, audit_id: UUID, issue_id: UUID, repo: Repo) -> Issue
     if row is None:
         raise AccessError()
     return issue_output(repo, row)
+
+
+@router.get(
+    "/audits/{audit_id}/export",
+    response_class=Response,
+    operation_id="exportAuditIssues",
+    responses={
+        200: {
+            "content": {"text/csv": {"schema": {"type": "string"}}},
+            "headers": {
+                "X-Next-Cursor": {"schema": {"type": "string", "format": "uuid"}}
+            },
+        }
+    },
+)
+def export_issues(
+    project_id: UUID,
+    audit_id: UUID,
+    repo: Repo,
+    limit: Limit = 50,
+    cursor: Cursor = None,
+    severity: Severity | None = None,
+    priority: Priority | None = None,
+    rule_id: RuleFilter = None,
+    url: URLFilter = None,
+    task_status: TaskStatus | None = None,
+) -> Response:
+    """Export one bounded page; cursor points to the next page if present."""
+    run = get_audit(repo, project_id, audit_id)
+    query = issue_query(run.id, cursor, severity, priority, rule_id, url, task_status)
+    rows = list(repo.session.scalars(query.order_by(Issue.id).limit(limit + 1)))
+    headers = {
+        "Content-Disposition": 'attachment; filename="audit-issues.csv"',
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+    }
+    if len(rows) > limit:
+        headers["X-Next-Cursor"] = str(rows[limit - 1].id)
+    return Response(issue_csv(rows[:limit]), media_type="text/csv", headers=headers)
 
 
 @router.get(

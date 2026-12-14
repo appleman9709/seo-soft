@@ -91,12 +91,13 @@ def execute(
             crawler = job.type == JobType.CRAWL
             enrichment = job.type == JobType.ENRICH
             audit = job.type == JobType.AUDIT
+            flow = job.type == JobType.FLOW
             lease = prepare(repo, job, registry) if provider else None
             token = None if provider else claim(repo, job)
             if not provider:
                 if token is None:
                     return
-                if not crawler and not enrichment and not audit:
+                if not crawler and not enrichment and not audit and not flow:
                     data = CheckpointInput.model_validate(job.payload)
                     processed = min(job.processed + data.batch_size, data.units)
         if provider:
@@ -128,6 +129,20 @@ def execute(
                 job = get_job(repo, project, job_id, edit=True)
                 assert token is not None
                 audit_batch(repo, job, token)
+            return
+        if flow:
+            from seo_optimus_backend.audit.flow import batch as flow_batch
+
+            with worker_repository(
+                runtime,
+                actor_id=actor,
+                project_id=project,
+                permission=Permission.EDIT,
+                request_id=job_id,
+            ) as repo:
+                job = get_job(repo, project, job_id, edit=True)
+                assert token is not None
+                flow_batch(repo, job, token)
             return
         # Only deterministic synthetic counting is registered. No external side
         # effects or user content; future handlers must define safe checkpoints.

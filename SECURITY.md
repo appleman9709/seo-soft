@@ -247,3 +247,24 @@ Comparison authorizes both runs and prefilters each before FULL JOIN; unmatched
 rows cannot expose unrelated reports. Missing/unknown/cohort mismatch never resolves
 a finding. P0 requires complete discovered-HTML evidence, never authorizes CMS writes.
 Audit API returns no raw HTML; T09 must escape excerpts. Attachment access stays T05/T07.
+
+## T09 — task slice
+
+Task API reauthorizes project role for each call. Composite FKs and forced RLS bind
+tasks to same-project issues and comments to tasks; app cannot edit comments or task
+identity/creator/priority. The narrow, fixed-search-path definer checks only whether
+a supplied user is active and belongs to the caller's editable project. App-side
+validation and restrictive update policy both check assignee. Versioned edits require
+If-Match; comment idempotency forbids accidental duplicate replay. Server actions
+check Origin and call the generated authorized backend client; text is rendered as
+text. No notification, external request, CMS operation or publish permission is added.
+
+## T09 — coordinated fixture flow
+
+Flow admission, children, retest baseline, report, task and CSV access use the
+server-derived project scope and membership; worker batches recheck permissions.
+Cancellation propagates to children. A resume cannot blindly replay an uncertain
+enrichment artifact; it requires reconciliation. The fixture scope estimate does
+not enable a paid provider, accept arbitrary crawl URLs or authorize CMS writes.
+Issue URL filtering compares previously stored observations and makes no network
+request. CSV cells remain formula-escaped and all evidence is rendered as text.

@@ -301,3 +301,23 @@ facts include robots_google separately from historical combined directives; old
 snapshots without agent provenance are unknown. Raw/enrichment facts are not rewritten.
 Fresh/0006→0007/data preservation/metadata drift are gates; normalized retention24mo,
 production deletion remains T35.
+
+## T09 — tasks (in progress)
+
+[0008_tasks](./infra/migrations/versions/0008_tasks.py) adds `seo_tasks` and
+`task_comments`, both project-scoped FORCE RLS with composite FKs to the issue/task.
+One task per project/issue; status/assignee update has optimistic version. Runtime
+UPDATE is limited to status/assignee/version/updated_at; comments append-only, keyed
+by project/idempotency_key. A narrow `task_assignee_allowed` definer function returns
+only whether a specified active user is eligible in the caller's authorized project;
+the RLS update policy also invokes it. No cross-project lists or task deletion grant.
+The original immutable audit report stays unchanged. Fresh/previous upgrade and
+metadata drift are migration gates; production role provisioning remains T35.
+
+### T09 flow provenance
+
+The durable parent job stores its stage, limits, child job IDs and optional retest
+baseline in `result_ref`; child creation and parent checkpoint update share one
+fenced transaction. Access to referenced jobs and audit/issue records is checked
+against the server-scoped project and RLS. Task output's `audit_id` is derived from
+its scoped issue join; it does not add a second independent audit foreign key.

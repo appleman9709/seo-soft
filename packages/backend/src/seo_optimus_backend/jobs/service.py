@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import func, select, text
 
+from seo_optimus_backend.audit.flow_schemas import FlowInput
 from seo_optimus_backend.audit.schemas import AuditInput
 from seo_optimus_backend.crawl.schemas import CrawlInput
 from seo_optimus_backend.enrichment.schemas import EnrichInput
@@ -183,6 +184,10 @@ def submit(
         from seo_optimus_backend.audit.service import initialize as initialize_audit
 
         initialize_audit(repo, job, data)
+    if isinstance(data, FlowInput):
+        from seo_optimus_backend.audit.flow import initialize as initialize_flow
+
+        initialize_flow(repo, job, data)
     repo.session.add(
         JobStep(
             workspace_id=project.workspace_id,
@@ -196,6 +201,8 @@ def submit(
             if isinstance(data, EnrichInput)
             else "rules"
             if isinstance(data, AuditInput)
+            else "flow"
+            if isinstance(data, FlowInput)
             else "checkpoint",
             status=JobStatus.QUEUED,
             input_hash=digest,
@@ -229,10 +236,18 @@ def snapshot(job: Job, repo: Repository | None = None) -> JobOut:
             if isinstance(data, EnrichInput)
             else "rules"
             if isinstance(data, AuditInput)
+            else "enrichment"
+            if isinstance(data, FlowInput)
+            and (job.result_ref or {}).get("stage") == "enrichment"
+            else "rules"
+            if isinstance(data, FlowInput)
+            and (job.result_ref or {}).get("stage") == "rules"
+            else "crawl"
+            if isinstance(data, FlowInput)
             else "checkpoint",
             processed=job.processed,
             discovered=int((job.result_ref or {}).get("discovered", 0))
-            if isinstance(data, (CrawlInput, EnrichInput, AuditInput))
+            if isinstance(data, (CrawlInput, EnrichInput, AuditInput, FlowInput))
             else data.units,
             elapsed_seconds=elapsed,
         ),
@@ -270,6 +285,10 @@ def finish(
 def cancel(repo: Repository, job: Job) -> None:
     if job.status in TERMINAL or job.cancel_requested:
         return
+    if job.type == JobType.FLOW:
+        from seo_optimus_backend.audit.flow import cancel_child
+
+        cancel_child(repo, job)
     job.cancel_requested = True
     event(repo, job, EventType.CANCEL_REQUESTED)
     if job.status != JobStatus.RUNNING and not job.provider_outcome_unknown:
@@ -291,6 +310,10 @@ def claim(repo: Repository, job: Job) -> UUID | None:
         finish(repo, job, JobStatus.CANCELED)
         return None
     if job.deadline_at is not None and job.deadline_at <= now:
+        if job.type == JobType.FLOW:
+            from seo_optimus_backend.audit.flow import cancel_child
+
+            cancel_child(repo, job)
         finish(
             repo,
             job,
@@ -374,6 +397,10 @@ def recover(repo: Repository, job: Job) -> None:
         elif job.cancel_requested:
             finish(repo, job, JobStatus.CANCELED)
         elif job.recoveries >= MAX_RECOVERIES:
+            if job.type == JobType.FLOW:
+                from seo_optimus_backend.audit.flow import cancel_child
+
+                cancel_child(repo, job)
             finish(repo, job, JobStatus.FAILED, "JOB_RECOVERY_EXHAUSTED")
         else:
             job.recoveries += 1

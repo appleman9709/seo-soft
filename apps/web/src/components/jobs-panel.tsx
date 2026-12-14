@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { eventCursor, isJob, isJobPage, jobsFetch, JobsError, sseCursor, statuses, terminal, usd } from "../lib/jobs";
+import { eventCursor, isJob, isJobPage, jobsFetch, JobsError, sseCursor, statuses, terminal, usd, uuid } from "../lib/jobs";
 import type { Job, JobPage, Status } from "../lib/jobs";
 import { shellCopy, shellExtras } from "../lib/shell-copy";
 import type { Lang } from "../lib/shell-copy";
@@ -12,6 +12,7 @@ export function JobsPanel({ project, lang, canEdit, status, cursor, initialJob, 
   const [page, setPage] = useState<JobPage>();
   const [selected, setSelected] = useState(initialJob);
   const [detail, setDetail] = useState<Job>();
+  const [child, setChild] = useState<Job>();
   const [fault, setFault] = useState<number>();
   const [stale, setStale] = useState(false);
   const [mode, setMode] = useState<"sse" | "poll">("sse");
@@ -33,10 +34,20 @@ export function JobsPanel({ project, lang, canEdit, status, cursor, initialJob, 
         const result: unknown = await (await jobsFetch(`${base}?${query.toString()}`, controller.signal)).json();
         if (!isJobPage(result, project)) throw Error("INVALID_RESPONSE");
         let snapshot: Job | undefined;
+        let childSnapshot: Job | undefined;
         if (selected) {
           const value: unknown = await (await jobsFetch(`${base}/${selected}`, controller.signal)).json();
           if (!isJob(value, project) || value.id !== selected) throw Error("INVALID_RESPONSE");
           snapshot = value;
+          if (value.type === "audit.flow") {
+            const childKey = value.progress.stage === "crawl" ? "crawl_id" : value.progress.stage === "enrichment" ? "enrichment_id" : "audit_id";
+            const childId = value.result_ref?.[childKey];
+            if (typeof childId === "string" && uuid.test(childId)) {
+              const candidate: unknown = await (await jobsFetch(`${base}/${childId}`, controller.signal)).json();
+              if (!isJob(candidate, project) || candidate.id !== childId) throw Error("INVALID_RESPONSE");
+              childSnapshot = candidate;
+            }
+          }
           if (!polling || ticks % 5 === 0) {
             try {
               const events = await jobsFetch(`${base}/${selected}/events`, controller.signal, { headers: { "Last-Event-ID": String(sequence) } });
@@ -54,12 +65,12 @@ export function JobsPanel({ project, lang, canEdit, status, cursor, initialJob, 
           }
         }
         if (stopped()) return;
-        setPage(result); setDetail(snapshot); setStale(false); setFault(undefined);
+        setPage(result); setDetail(snapshot); setChild(childSnapshot); setStale(false); setFault(undefined);
         setMode(polling ? "poll" : "sse"); setChecked(new Date().toISOString());
       } catch (error) {
         if (stopped()) return;
         if (error instanceof JobsError && [401, 403, 404].includes(error.status)) {
-          setPage(undefined); setDetail(undefined); setFault(error.status); setStale(false);
+          setPage(undefined); setDetail(undefined); setChild(undefined); setFault(error.status); setStale(false);
           return;
         }
         setStale(true);
@@ -72,7 +83,7 @@ export function JobsPanel({ project, lang, canEdit, status, cursor, initialJob, 
   }, [base, project, selected, status, cursor, generation, invalid]);
 
   function selectJob(id: string): void {
-    setDetail(undefined); setSelected(id); setCancelState("idle");
+    setDetail(undefined); setChild(undefined); setSelected(id); setCancelState("idle");
     const url = new URL(location.href); url.searchParams.set("job", id);
     history.replaceState(null, "", `${url.pathname}${url.search}`);
   }
@@ -105,7 +116,7 @@ export function JobsPanel({ project, lang, canEdit, status, cursor, initialJob, 
     {page?.items.length ? <div className="table-scroll" tabIndex={0} role="region" aria-label={t.jobs}><table>
       <caption>{t.jobs} · {project}</caption>
       <thead><tr><th scope="col">ID</th><th scope="col">{t.type}</th><th scope="col">{t.status}</th><th scope="col">{t.progress}</th><th scope="col">{t.created}</th></tr></thead>
-      <tbody>{page.items.map((row) => <tr key={row.id} aria-selected={selected === row.id}><td><button className="text-button" type="button" aria-label={`${t.detail}: ${row.id}`} onClick={() => { selectJob(row.id); }}>{row.id.slice(0, 8)}</button></td><td>{row.type === "system.checkpoint" ? t.checkpoint : row.type === "crawl.html" ? shellExtras[lang].crawl : row.type === "crawl.enrich" ? shellExtras[lang].enrichment : row.type === "audit.rules" ? shellExtras[lang].audit : t.provider}</td><td><span className={`badge ${row.status}`}>{t.statuses[row.status]}</span></td><td>{row.progress.processed} / {row.progress.discovered}</td><td><time dateTime={row.created_at}>{row.created_at}</time></td></tr>)}</tbody>
+      <tbody>{page.items.map((row) => <tr key={row.id} aria-selected={selected === row.id}><td><button className="text-button" type="button" aria-label={`${t.detail}: ${row.id}`} onClick={() => { selectJob(row.id); }}>{row.id.slice(0, 8)}</button></td><td>{row.type === "system.checkpoint" ? t.checkpoint : row.type === "crawl.html" ? shellExtras[lang].crawl : row.type === "crawl.enrich" ? shellExtras[lang].enrichment : row.type === "audit.rules" ? shellExtras[lang].audit : row.type === "audit.flow" ? shellExtras[lang].flow : t.provider}</td><td><span className={`badge ${row.status}`}>{t.statuses[row.status]}</span></td><td>{row.progress.processed} / {row.progress.discovered}</td><td><time dateTime={row.created_at}>{row.created_at}</time></td></tr>)}</tbody>
     </table></div> : null}
     {cursor || page?.next_cursor ? <nav className="pagination" aria-label={t.jobs}>{cursor ? <a href={pageLink()}>{t.first}</a> : null}{page?.next_cursor ? <a href={pageLink(page.next_cursor)}>{t.next}</a> : null}</nav> : null}
     {selected && !fault ? <section className="job-detail" aria-label={t.detail} aria-busy={!detail}>
@@ -115,6 +126,8 @@ export function JobsPanel({ project, lang, canEdit, status, cursor, initialJob, 
         {detail.status === "succeeded" ? <p>{t.success}</p> : null}
         {detail.error_code ? <p>{detail.error_code}</p> : null}
         <dl className="facts"><div><dt>{t.progress}</dt><dd>{detail.progress.processed} / {detail.progress.discovered}</dd></div><div><dt>{t.elapsed}</dt><dd>{detail.progress.elapsed_seconds.toFixed(1)}</dd></div><div><dt>{t.eta}</dt><dd>{detail.progress.eta_seconds ?? t.unknown}</dd></div></dl>
+        {detail.type === "audit.flow" && child ? <p>{lang === "ru" ? "Прогресс этапа" : "Stage progress"}: {child.progress.processed} / {child.progress.discovered} · {t.statuses[child.status]}</p> : null}
+        {detail.type === "audit.flow" ? <><p>{shellExtras[lang].stage}: {detail.progress.stage}</p>{typeof detail.result_ref?.audit_id === "string" && uuid.test(detail.result_ref.audit_id) ? <a href={`/projects/${project}/audit?${new URLSearchParams({ lang, audit: detail.result_ref.audit_id, ...(typeof detail.result_ref.baseline_audit_id === "string" && uuid.test(detail.result_ref.baseline_audit_id) ? { baseline: detail.result_ref.baseline_audit_id } : {}) }).toString()}`}>{shellExtras[lang].report}</a> : null}{canEdit && ["partial", "failed", "canceled"].includes(detail.status) && detail.result_ref ? <p><a href={`/projects/${project}/audit?${new URLSearchParams({ lang, resume: detail.id, ...(typeof detail.result_ref.retest_issue_id === "string" && uuid.test(detail.result_ref.retest_issue_id) ? { retest_issue: detail.result_ref.retest_issue_id } : {}), ...Object.fromEntries(["mode", "strategy", "max_urls", "max_depth", "max_bytes", "max_documents", "max_js_pages", "max_psi_samples", "page_timeout_ms", "settle_ms"].flatMap((key) => { const value = detail.result_ref?.[key]; return typeof value === "string" || typeof value === "number" ? [[key, String(value)]] : []; })) }).toString()}`}>{shellExtras[lang].resumeFlow}</a></p> : null}</> : null}
         {detail.cost ? <><dl className="facts"><div><dt>{t.reserved}</dt><dd>{usd(detail.cost.reserved_usd)}</dd></div><div><dt>{t.held}</dt><dd>{usd(detail.cost.held_usd)}</dd></div><div><dt>{t.actual}</dt><dd>{detail.cost.actual_usd === null ? t.unknown : usd(detail.cost.actual_usd)}</dd></div></dl>{detail.cost.state === "unknown" ? <p className="notice warning">{t.costUnknown}</p> : null}</> : <p className="muted">{t.noCost}</p>}
         {detail.cancel_requested ? <p role="status">{t.canceling}</p> : null}
         {canEdit && !terminal(detail) && !detail.cancel_requested ? <button type="button" className="danger" disabled={cancelState !== "idle" || stale} onClick={() => { void cancelJob(); }}>{cancelState === "pending" ? t.loading : t.cancel}</button> : null}

@@ -7,6 +7,7 @@ from uuid import UUID
 
 from pydantic import Field, TypeAdapter, field_validator
 
+from seo_optimus_backend.audit.flow_schemas import FlowInput
 from seo_optimus_backend.audit.schemas import AuditInput
 from seo_optimus_backend.crawl.schemas import CrawlInput
 from seo_optimus_backend.enrichment.schemas import EnrichInput
@@ -21,6 +22,7 @@ class JobType(StrEnum):
     CRAWL = "crawl.html"
     ENRICH = "crawl.enrich"
     AUDIT = "audit.rules"
+    FLOW = "audit.flow"
 
 
 TERMINAL = frozenset(
@@ -71,7 +73,14 @@ class ProviderJobInput(Wire):
         return self.request.units
 
 
-JobInput = CheckpointInput | ProviderJobInput | CrawlInput | EnrichInput | AuditInput
+JobInput = (
+    CheckpointInput
+    | ProviderJobInput
+    | CrawlInput
+    | EnrichInput
+    | AuditInput
+    | FlowInput
+)
 job_input = TypeAdapter(JobInput)
 
 

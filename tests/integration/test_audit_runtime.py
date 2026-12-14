@@ -136,6 +136,25 @@ def test_full_coverage_group_priority_and_comparison(
             rules = client.get(path + "/rules", headers=auth("owner")).json()
             assert len(rules) == 21 and all(r["version"] == VERSION for r in rules)
             issues = client.get(path + "/issues", headers=auth("owner")).json()["items"]
+            csv_page = client.get(
+                path + "/export", headers=auth("owner"), params={"limit": 1}
+            )
+            assert csv_page.status_code == 200
+            assert csv_page.headers["content-type"].startswith("text/csv")
+            assert (
+                csv_page.headers["content-disposition"]
+                == 'attachment; filename="audit-issues.csv"'
+            )
+            assert csv_page.headers["cache-control"] == "no-store"
+            assert len(csv_page.text.splitlines()) == 2
+            assert UUID(csv_page.headers["x-next-cursor"])
+            assert (
+                client.get(
+                    path + "/export", headers=auth("owner"), params={"limit": 201}
+                ).status_code
+                == 422
+            )
+            assert client.get(path + "/export").status_code == 401
             systemic = next(i for i in issues if i["rule_id"] == "site.noindex")
             assert systemic["priority"] == "P0" and systemic["components"]["systemic"]
             noindex = next(i for i in issues if i["rule_id"] == "html.robots")
@@ -357,7 +376,14 @@ def test_scope_roles_idempotency_fk_and_worker_revocation(
                 json=PROJECT,
             ).json()["id"]
             foreign = f"/api/v1/projects/{second}/audits/{job}"
-            for suffix in ("", "/rules", "/findings", "/issues", f"/compare/{job}"):
+            for suffix in (
+                "",
+                "/rules",
+                "/findings",
+                "/issues",
+                "/export",
+                f"/compare/{job}",
+            ):
                 assert (
                     client.get(foreign + suffix, headers=auth("owner")).status_code
                     == 404

@@ -311,6 +311,20 @@ findings/checkpoint/events; restart continues from durable UUID cursor. Target f
 preload in one bounded query. Missing coverage is partial; optional missing GSC stays
 visible unknown, quick never claims a complete unknown site. Comparison uses bounded
 FULL JOIN over prefiltered runs; missing/unknown/NA or cohort mismatch cannot resolve.
-[API contracts](./API.md#t08--deterministic-audit-reports-13122026) distinguish current
-rule computation from future coordinated UI/tasks/export/retest T09; 500/5000 URL
-benchmarks and consented public input remain T13.
+[API contracts](./API.md#t08--deterministic-audit-reports-13122026) distinguish
+standalone rule computation from the coordinated fixture UI described below;
+500/5000 URL benchmarks and consented public input remain T13.
+
+## T09 — coordinated fixture audit (in progress)
+
+An `audit.flow` parent coordinates the existing crawl, sampled enrichment and rule
+jobs. A fenced worker transaction creates each child and persists its ID in the
+parent checkpoint atomically; outbox delivery and existing leases recover work
+across restarts. Each worker batch rechecks project membership and edit permission.
+Cancellation and deadline propagate to active children. Resume creates a linked
+parent, reuses successful children where safe and continues partial crawl from its
+existing checkpoint. Uncertain enrichment artifacts stop the flow for reconciliation
+instead of automatic replay. Optional issue retest records a same-project baseline
+and runs a new audit; comparisons preserve missing data as unknown. The only enabled
+flow input is an explicitly synthetic fixture. Its scope estimate is unbilled and
+has no invented monetary value; there is no live or paid-provider operation here.

@@ -422,7 +422,8 @@ the audit UI remains T09.
 
 ### T08 — deterministic audit reports (13.12.2026)
 
-The earlier full-audit JSON example describes the future coordinated T09 flow.
+The earlier full-audit JSON example describes the product contract; the current
+coordinated T09 fixture implementation is specified below.
 Current standalone computation consumes existing terminal T06/T07 observations:
 no new crawl, network, LLM or paid calls; no quote for this local unbilled job.
 
@@ -477,7 +478,7 @@ run cannot resolve an absent URL. Sources keep original coverage.
 Codes: AUDIT_LIVE_DISABLED, AUDIT_SOURCE_NOT_TERMINAL, AUDIT_ENRICHMENT_MISMATCH,
 AUDIT_NOT_RESUMABLE, AUDIT_RESUME_MISMATCH, AUDIT_COMPARE_NOT_TERMINAL,
 AUDIT_REGISTRY_UNAVAILABLE, AUDIT_DEADLINE, AUDIT_INCOMPLETE; foreign404, role403,
-idempotency conflict409. Full coordinated UI/tasks/export/retest remain T09.
+idempotency conflict409. The coordinated fixture UI/tasks/export/retest are described below.
 
 Rule semantics checked against primary references on13.12.2026:
 [Google robots meta/X-Robots-Tag](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag),
@@ -488,3 +489,55 @@ Rule semantics checked against primary references on13.12.2026:
 Interrupted reports retain individual findings. Grouped issues finalize only after
 all rule subjects are traversed; consumers must treat issue groups as pending while
 coverage.processed < coverage.subjects, including cancel/deadline interruptions.
+
+### T09 — audit export and report slice (in progress)
+
+`GET /p/audits/{id}/export`: R; UUID cursor and limit default50/max200, optional
+severity/priority/rule_id/exact observed URL/task_status filters identical to issue
+listing. URL is compared with saved failed findings and is never fetched. UTF-8 CSV is an
+attachment, no-store, nosniff; `X-Next-Cursor` is present only if another page
+exists. The export contains one bounded page of grouped issue metadata. Formula
+prefixes, including after whitespace/BOM, are escaped with an apostrophe; RFC CSV
+quoting protects commas, quotes and newlines. The browser proxy exposes a page of
+50 and requires the same authorized project session; it does not expose credentials.
+The UI labels fixture reports and preserves partial/unknown states; export covers
+one bounded page, not an unbounded complete dataset.
+
+### T09 — task slice (in progress)
+
+`POST /p/tasks` (E) accepts `{issue_id}` and creates at most one task per project
+and issue; a repeated request returns the existing task. The issue is resolved in
+the caller's project and its rule/priority are copied; input cannot set tenant,
+creator, priority or evidence. `GET /p/tasks` (R) supports status/issue_id and
+UUID cursor default50/max200; `GET /p/tasks/{id}` (R) returns ETag `"version"`.
+`PATCH /p/tasks/{id}` (E) requires `If-Match` and `{status,assignee_id}`; status
+open/in_progress/done, nullable assignee must be an active member of this project.
+Missing precondition428, stale409, inaccessible404, role403, invalid assignee422.
+`POST /p/tasks/{id}/comments` (E) requires UUID Idempotency-Key and nonblank text
+up to4000 characters; same key/body/author/task replays, different request409.
+`GET .../comments` (R) uses UUID cursor default50/max200. Comments are plain text.
+UI connects a task to its issue, allows status/assignee/comment edits for editors,
+and paginates comments and tasks. Task output includes the associated `audit_id`.
+
+### T09 — coordinated synthetic audit flow (in progress)
+
+`POST /p/audit-flows/quote` (E) validates the fixture request and returns effective
+HTML/JS/PSI limits; quick mode caps them at 500/20/5. This is an informational
+unbilled estimate, with unknown cost (`null`) and paid providers disabled; it is
+not a paid-provider quote or reservation. `POST /p/audit-flows` (E) requires a
+UUID Idempotency-Key and returns 202 with a durable parent job. The request accepts
+only `synthetic: true`, mode, bounded crawl/enrichment limits, strategy and an
+optional timezone-aware deadline. Full is the default; there is no default overall
+deadline. The parent orchestrates scoped crawl, enrichment and rule jobs; generic
+job status, progress, events and cancellation apply. Parent `result_ref` records
+stage, settings and child IDs, including the resulting `audit_id`.
+
+Resume creates a new parent using `resumed_from_id`; mode, strategy and retest
+identity must match, limits cannot decrease, and the previous parent and children
+must be terminal. Successful work is reused or continued through existing child
+lineage; a potentially uncertain enrichment artifact produces
+`FLOW_RECONCILE_REQUIRED` instead of blindly repeating it. Generic job retry rejects
+flow parents with `FLOW_RESUME_REQUIRED`. An optional `retest_issue_id` identifies
+an issue in a terminal report in the same project and records its baseline audit;
+retest runs a new fixture audit and comparison retains inconclusive/unknown results.
+This fixture flow does not enable a live crawl, paid adapter or CMS write.

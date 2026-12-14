@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { eventCursor, isJob, isJobPage, sseCursor, usd } from "./jobs.ts";
 import { jobRoute } from "./jobs-route.ts";
 import { shellCopy } from "./shell-copy.ts";
+import { parseFlow } from "./audit-flow.ts";
 
 const project = "00000000-0000-4000-8000-000000000001";
 const id = "00000000-0000-4000-8000-000000000002";
@@ -15,6 +16,15 @@ await test("synthetic HTML crawl uses persisted discovery without inventing ETA 
 await test("sampled JS/PSI job preserves explicit synthetic source and nullable cost", () => {
   assert.equal(isJob({ ...fixture, type: "crawl.enrich", progress: { ...fixture.progress, stage: "enrichment", processed: 1, discovered: 8 }, cost: null }, project), true);
   assert.equal(isJob({ ...fixture, type: "crawl.enrich", synthetic: false, progress: { ...fixture.progress, stage: "enrichment" } }, project), false);
+});
+await test("fixture flow validates bounds, explicit timezone and resume identity", () => {
+  const read = (values: Record<string, string>) => (key: string) => values[key] ?? "";
+  assert.equal(parseFlow(read({ mode: "quick", max_urls: "12", resume: id }))?.crawl_limits?.max_urls, 12);
+  assert.equal(parseFlow(read({ max_urls: "50001" })), undefined);
+  assert.equal(parseFlow(read({ max_urls: "1e3" })), undefined);
+  assert.equal(parseFlow(read({ deadline_at: "2026-01-01T00:00:00" })), undefined);
+  assert.equal(parseFlow(read({ resume: "other-project" })), undefined);
+  assert.equal(isJob({ ...fixture, type: "audit.flow", progress: { ...fixture.progress, stage: "crawl", processed: 1, discovered: 3 }, cost: null }, project), true);
 });
 await test("job boundary rejects foreign scope, unknown schemas and invented numeric truth", () => {
   assert.ok(isJob(fixture, project));
