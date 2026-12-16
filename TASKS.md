@@ -1,6 +1,6 @@
 # Backlog разработки SEO Optimus AI
 
-Версия 1.1 | Обновление 16.12.2026: T00–T09 DONE, T10 IN_PROGRESS, T11–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
+Версия 1.1 | Обновление 16.12.2026: T00–T10 DONE, T11–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
 
 ## R0 — Foundation
 | ID | Задача / размер | Depends | Deliverable и acceptance |
@@ -262,6 +262,12 @@
 
 ### T10 — execution status
 
+- **DONE** · Codex · 15.12.2026–16.12.2026. [Implementation](https://github.com/appleman9709/seo-soft/commit/43ab73440ae65ffa38a3c23443e3607656bba628) · [CI 49835429259](https://github.com/appleman9709/seo-soft/actions/runs/49835429259) — checks and local-stack SUCCESS.
+- **Remote acceptance:** 356 checks, 98 integrations passed / 1 optional container recreation skipped, 16 Chromium tests passed. Local and remote implementation trees match. No live providers, merge or deploy.
+- **Next:** T11 — GSC analytics + overview (TODO; T09 and T10 done). Live gateway, event delivery and provider/IAM verification remain outside offline acceptance.
+
+#### T10 — история реализации
+
 - **IN_PROGRESS**, Codex, 15.12.2026. Daily Search Analytics reader with bounded pagination, grain separation, freshness and partial/error handling. Synthetic responses only.
 - Six focused tests and `make check` passed. [Evidence and limitations](./Plan.md#422-t10--gsc-oauth-и-импорт).
 - 15.12.2026: dev-only owner connection simulator, single-use state/code, PKCE, property selection and disconnect. Migration 0009, forced RLS, generated client and settings UI. make check PASS; scoped migration/connection integration 12 PASS, focused Chromium 1 PASS. See Plan 4.22 for errors and reruns.
@@ -284,7 +290,7 @@
 - 16.12.2026: T10 IN_PROGRESS — managed gateway session, signed MFA assertion, revocable Redis session and HTTPS BFF. make check, 18 integration tests, synthetic gateway Chromium smoke and fixture GSC E2E passed (Plan §4.22). No live IdP.
 - **16.12.2026 — T10 IN_PROGRESS, Codex.** Local acceptance passed. Added grant-bound Inspection quota reservations, five-grain/two-day lag and reimport regression, OAuth scope checks, GSC responsive/axe checks and local credential scan coverage. [Evidence and limits](./Plan.md#422-t10--gsc-oauth-и-импорт).
 - **Verification:** make check 356 passed; dependencies, secrets, OpenAPI and build passed. Integration 98 passed / 1 opt-in container recreation skipped. E2E 16 passed; extended GSC scenario passed separately at 1440/768/375. No live provider calls.
-- **Next:** T10 remote CI on the reviewed branch before DONE; T11 not started. Live gateway, event delivery and provider/IAM verification remain outside offline acceptance.
+- 16.12.2026: remote CI confirmed for 43ab734; see [Plan §4.22](./Plan.md#422-t10--gsc-oauth-и-импорт).
 
 ## R1 — MVP analytics
 | ID | Задача / размер | Depends | Deliverable и acceptance |
