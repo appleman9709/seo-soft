@@ -32,7 +32,7 @@ export default async function Workspaces({ searchParams }: { searchParams: Promi
   const marketResult = project ? await client.GET("/api/v1/projects/{project_id}/markets", { params: { path: { project_id: project.id } }, signal: AbortSignal.timeout(5000) }).catch(() => undefined) : undefined;
   const hidden = <><input type="hidden" name="lang" value={lang} /><input type="hidden" name="workspace" value={workspace?.id ?? ""} /><input type="hidden" name="project" value={project?.id ?? ""} /></>;
   return <Shell lang={lang} languageHref={`/workspaces?${new URLSearchParams({ lang: lang === "ru" ? "en" : "ru", workspace: workspace?.id ?? "", project: project?.id ?? "" }).toString()}`}>
-    <h1>{t.title}</h1><p>{t.mock}</p><form action={logout}><button>{t.logout}</button></form>
+    <h1>{t.title}</h1>{me?.data?.auth_mode === "local_mock" && <p>{t.mock}</p>}<form action={logout}><button>{t.logout}</button></form>
     {params.error || (params.workspace && !workspace) || (selected && !project) || (workspace && !projectResult?.data) ? <p role="alert">{t.error}</p> : null}
     {result.data.items.length ? <form action="/workspaces"><input type="hidden" name="lang" value={lang} /><label>{t.workspace}<select name="workspace" defaultValue={workspace?.id}>{workspaceOptions.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label><button>{t.select}</button></form> : <p>{t.emptyWorkspace}</p>}
     {result.data.next_cursor ? <a href={`/workspaces?${new URLSearchParams({ lang, workspace_cursor: result.data.next_cursor }).toString()}`}>{t.next}</a> : null}

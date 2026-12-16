@@ -9,6 +9,7 @@ from uuid import UUID
 import psycopg
 from sqlalchemy import Engine, create_engine, select, text
 
+from seo_optimus_backend.gsc.oauth import GoogleOAuth
 from seo_optimus_backend.identity.repository import (
     AccessError,
     Repository,
@@ -66,6 +67,7 @@ def execute(
     control: Engine,
     registry: Registry | None = None,
     *,
+    google_oauth: GoogleOAuth | None = None,
     crawl_transport: Callable[[str, int], Fetched] | None = None,
 ) -> None:
     # The queue supplies only the job ID. Actor/project are loaded from SQL,
@@ -96,6 +98,11 @@ def execute(
             token = None if provider else claim(repo, job)
             if not provider:
                 if token is None:
+                    return
+                if job.type in {JobType.GSC, JobType.GSC_GRANT}:
+                    from seo_optimus_backend.gsc.sync import batch as sync_batch
+
+                    sync_batch(repo, job, token, google_oauth)
                     return
                 if not crawler and not enrichment and not audit and not flow:
                     data = CheckpointInput.model_validate(job.payload)

@@ -321,3 +321,60 @@ baseline in `result_ref`; child creation and parent checkpoint update share one
 fenced transaction. Access to referenced jobs and audit/issue records is checked
 against the server-scoped project and RLS. Task output's `audit_id` is derived from
 its scoped issue join; it does not add a second independent audit foreign key.
+
+### T10 — local authorization
+
+Migration 0009 adds gsc_fixture_connections, one row per project, composite project
+FK, owner/actor-only forced RLS. Pending state and code are SHA-256 digests with
+a five-minute expiry. Callback clears them and the challenge under a row lock.
+Disconnect removes the fixture row. No real OAuth tokens or imported facts.
+
+### T10 — GSC fixture sync (0010)
+
+Migration 0010 adds `gsc_fixture_daily` with forced RLS and scoped job and
+connection references. Unique key: integration, day, search type, grain,
+SHA-256 of canonical dimensions. The worker locks the connection and replaces
+one complete or provisional slice atomically with job progress. Missing or
+partial reads do not erase facts. Disconnect cascades to synthetic facts only.
+Checkpoint: jobs.processed; run-specific watermark and lag: jobs.result_ref.
+
+Fixture Inspection reservations use existing project-scoped audit_events
+(action gsc.fixture.inspection_reserved, resource_id = page ID, occurred_at =
+database clock after connection lock). Count all project reservations over
+rolling 60 s and 24 h, including before reconnect. These are not verdicts
+or live Google quota records. No schema change.
+
+### T10 — 0011_gsc_grants
+
+gsc_grants: непрозрачный UUID ссылки на секрет, workspace_id, project_id,
+actor_id, status, created_at, updated_at. Составной FK проекта и принудительный
+RLS владельца. INSERT только pending от текущего actor. Приложение может
+обновлять только status и updated_at. Токенов, code и verifier в таблице нет.
+До обмена кода отдельная транзакция фиксирует pending. Проверка зашифрованного
+grant, переход в active и аудит выполняются при завершении callback.
+Есть несколько grant на проект; active не означает выбор property.
+
+### T10 — 0012_gsc_property
+gsc_grants.property_id varchar(2048) nullable: точный siteUrl или NULL
+до выбора. Существующий forced RLS сохранён. Выбор под блокировкой grant,
+аудит gsc.oauth.property_selected по UUID без списка доступных сайтов.
+
+### T10 — 0013_gsc_daily
+
+gsc_grant_daily отделена от gsc_fixture_daily. Составные FK к gsc_grants
+и jobs в том же workspace/project, forced RLS владельца. Уникальность:
+grant, день, тип поиска, grain, хеш измерений. Снимок одного дня и среза
+заменяется вместе с checkpoint только после полного чтения страниц.
+Предварительные данные отмечены is_final=false; missing и ошибки не стирают
+историю. Отзыв grant не удаляет факты. Полное чтение ответа не гарантирует
+полноты поисковых запросов (ограничение top rows).
+
+### T10 — счётчики URL Inspection при приёмке
+
+Для grant счётчики Redis DB 3 не пересекаются с Search Analytics и SQL
+фикстурами. Два sorted set на запрос: хеш идентификатора Cloud-проекта и
+хеш property. Член — хеш проекта SEO, property и UUID страницы; score —
+время Redis. Окна 60 с и 24 ч, TTL 86401 с после последней брони.
+Новые брони отражаются в audit_events как gsc.inspection_reserved.
+Квота резервируется до вызова и не возвращается автоматически при откате SQL.
+Новых таблиц и результатов проверки URL этот этап не создаёт.

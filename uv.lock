@@ -1211,6 +1211,7 @@ version = "0.0.0"
 source = { editable = "packages/backend" }
 dependencies = [
     { name = "boto3" },
+    { name = "cryptography" },
     { name = "dnspython" },
     { name = "opentelemetry-sdk" },
     { name = "psycopg", extra = ["binary"] },
@@ -1223,6 +1224,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "boto3", specifier = "==1.44.15" },
+    { name = "cryptography", specifier = "==51.0.1" },
     { name = "dnspython", specifier = "==2.9.2" },
     { name = "opentelemetry-sdk", specifier = "==1.45.2" },
     { name = "psycopg", extras = ["binary"], specifier = "==3.3.9" },

@@ -10,7 +10,7 @@ type ApiReadiness = components["schemas"]["Readiness"];
 export interface Health {
   status: ApiReadiness["status"];
   code: ApiReadiness["code"] | "API_UNAVAILABLE" | "INVALID_HEALTH_RESPONSE";
-  checks: Record<Dependency | "api", CheckState>;
+  checks: Record<Dependency | "api", CheckState> & {gsc?: CheckState};
 }
 
 function unavailable(code: "API_UNAVAILABLE" | "INVALID_HEALTH_RESPONSE"): Health {
@@ -49,7 +49,9 @@ export async function fetchReadiness(): Promise<Health> {
       }
       states[name] = value;
     }
-    const ready = dependencies.every((name) => states[name] === "up");
+    const gsc: unknown = Reflect.get(checks, "gsc");
+    if (gsc !== undefined && gsc !== "up" && gsc !== "down") return unavailable("INVALID_HEALTH_RESPONSE");
+    const ready = dependencies.every((name) => states[name] === "up") && gsc !== "down";
     const expectedStatus = ready ? "ready" : "not_ready";
     const expectedCode = ready ? "READY" : "DEPENDENCY_UNAVAILABLE";
     if (!("status" in data) || data.status !== expectedStatus ||
@@ -57,7 +59,7 @@ export async function fetchReadiness(): Promise<Health> {
         response.status !== (ready ? 200 : 503)) {
       return unavailable("INVALID_HEALTH_RESPONSE");
     }
-    return { status: expectedStatus, code: expectedCode, checks: { api: "up", ...states } };
+    return { status: expectedStatus, code: expectedCode, checks: { api: "up", ...states, ...(gsc ? { gsc } : {}) } };
   } catch {
     return unavailable("API_UNAVAILABLE");
   }

@@ -53,3 +53,31 @@ def test_fresh_setup_scan_before_runtime_credentials_exist(
     credential.symlink_to(tmp_path / "missing-synthetic-target")
     with pytest.raises(ConfigurationError):
         local_credentials(tmp_path)
+
+
+def test_gsc_credentials_are_scanned_without_opening_grant_files(
+    tmp_path: Path,
+) -> None:
+    import json
+    import secrets
+
+    runtime = tmp_path / ".data/runtime"
+    runtime.mkdir(parents=True, mode=0o700)
+    aws = {
+        k: secrets.token_hex(16)
+        for k in ("AccessKeyId", "SecretAccessKey", "SessionToken")
+    }
+    keys = {
+        k: secrets.token_hex(32)
+        for k in ("gsc_key", "gsc_grant_key_2", "gsc_client_secret")
+    }
+    for name, value in {**keys, "gsc_aws_session": json.dumps(aws)}.items():
+        path = runtime / name
+        path.write_text(value)
+        path.chmod(0o600)
+    known = local_credentials(tmp_path)
+    for value in [*keys.values(), *aws.values()]:
+        assert findings(value.encode(), known) == ["LOCAL_CREDENTIAL"]
+    (runtime / "gsc_client_secret").chmod(0o644)
+    with pytest.raises(ConfigurationError):
+        local_credentials(tmp_path)

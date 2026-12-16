@@ -328,3 +328,54 @@ instead of automatic replay. Optional issue retest records a same-project baseli
 and runs a new audit; comparisons preserve missing data as unknown. The only enabled
 flow input is an explicitly synthetic fixture. Its scope estimate is unbilled and
 has no invented monetary value; there is no live or paid-provider operation here.
+
+### T10 — локальный runtime GSC
+
+Точки запуска API и Celery вызывают общую фабрику
+[google_runtime](./packages/backend/src/seo_optimus_backend/gsc/runtime.py).
+Процессы независимо собирают одинаковые OAuth, Sites и Search Analytics
+транспорты. jobs.execute передаёт адаптер внутри процесса, в брокере остаётся
+только UUID. Фабрика схемы OpenAPI не загружает Google credentials.
+Проверка совместимости рассчитана на локальный solo-worker и общий файловый
+каталог, не на кластер с несколькими независимыми worker.
+
+### T10 — защита ключа данных до обмена OAuth-кода
+
+После проверки state сервер создаёт UUID grant и защищает новый ключ данных
+через KeyWrapper **до** резервирования pending и отправки кода Google.
+При отказе на этом шаге нет ни внешнего обмена, ни пустой записи pending.
+После обмена сервер шифрует токен локально уже подготовленным ключом.
+Чтение для подтверждения active может быть повторено через recover.
+Ни AWS, ни Google не вызываются при старте и проверке совместимости ключей.
+Внешний [адаптер KMS](./packages/backend/src/seo_optimus_backend/gsc/kms.py)
+не меняет схему БД. Утрата процесса до записи файла после успешного обмена
+по-прежнему требует отдельной сверки.
+
+### T10 — граница источника подтверждений
+
+API и worker получают одинаковую конфигурацию проверки RISC через
+[общую фабрику](./packages/backend/src/seo_optimus_backend/gsc/runtime.py).
+Источником служит приватный каталог с подписанными событиями внешнего
+получателя. Доставка не считается доказательством: решение принимает
+локальный верификатор, сверяя подпись и идентификатор именно того секрета,
+который зашифрован в контексте проекта и grant. Сбой источника не блокирует
+обычный OAuth и не приводит к повторной отправке отзыва.
+
+### T10 — граница идентификации пользователя и Google grant
+
+Конкретный IdP не зафиксирован. Аутентификацию и MFA выполняет управляемый
+OIDC-шлюз, [BFF](./apps/web/src/app/auth/session/route.ts) передаёт его
+одноразовое подписанное подтверждение внутреннему API. [Серверные сессии](./packages/backend/src/seo_optimus_backend/identity/sessions.py)
+используют Redis DB 4 и pinned JWKS. Идентичность определяется парой iss/sub,
+права — БД проекта, а не claims роли. Доступ к GSC по OAuth выдаётся отдельно.
+Существующие контракты очереди не получают JWT или cookie. Локальный стек
+позволяет проверить этот путь с синтетическим шлюзом, но не развёртывает IdP.
+
+### T10 — граница квот и URL Inspection
+
+[Резервирование](./packages/backend/src/seo_optimus_backend/gsc/inspection.py)
+для активных OAuth grant доступно в адаптере worker при явной серверной
+конфигурации. Счётчики в Redis DB 3 отделены от Search Analytics и от
+синтетических записей fixture. Результат — распределение ID страниц по
+reserved, deferred, already_reserved; ни вердиктов, ни сетевых вызовов.
+Контракт получения и хранения самих вердиктов относится к T11.

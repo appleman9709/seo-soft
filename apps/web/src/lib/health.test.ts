@@ -43,3 +43,14 @@ await test("contradictory HTTP status never becomes a ready response", async () 
   mock.method(globalThis, "fetch", () => Promise.resolve(Response.json(ready, { status: 503 })));
   assert.equal((await fetchReadiness()).code, "INVALID_HEALTH_RESPONSE");
 });
+
+await test("optional Google adapter failure is not an API outage", async () => {
+  mock.method(globalThis, "fetch", () => Promise.resolve(Response.json({
+    status: "not_ready", code: "DEPENDENCY_UNAVAILABLE",
+    checks: { ...ready.checks, gsc: "down" },
+  }, { status: 503 })));
+  const health = await fetchReadiness();
+  assert.equal(health.checks.gsc, "down");
+  assert.equal(health.checks.api, "up");
+  assert.equal(health.code, "DEPENDENCY_UNAVAILABLE");
+});

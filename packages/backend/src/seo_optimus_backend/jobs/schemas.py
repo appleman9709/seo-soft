@@ -11,6 +11,7 @@ from seo_optimus_backend.audit.flow_schemas import FlowInput
 from seo_optimus_backend.audit.schemas import AuditInput
 from seo_optimus_backend.crawl.schemas import CrawlInput
 from seo_optimus_backend.enrichment.schemas import EnrichInput
+from seo_optimus_backend.gsc.importer import GrantSyncInput, SyncInput
 from seo_optimus_backend.identity.schemas import Wire
 from seo_optimus_backend.jobs.states import JobStatus as JobStatus
 from seo_optimus_backend.usage.contracts import CostOut, ProviderRequest
@@ -22,6 +23,8 @@ class JobType(StrEnum):
     CRAWL = "crawl.html"
     ENRICH = "crawl.enrich"
     AUDIT = "audit.rules"
+    GSC = "gsc.fixture.sync"
+    GSC_GRANT = "gsc.sync"
     FLOW = "audit.flow"
 
 
@@ -80,12 +83,14 @@ JobInput = (
     | EnrichInput
     | AuditInput
     | FlowInput
+    | SyncInput
+    | GrantSyncInput
 )
 job_input = TypeAdapter(JobInput)
 
 
 class Progress(Wire):
-    stage: Literal["checkpoint", "provider", "crawl", "enrichment", "rules"] = (
+    stage: Literal["checkpoint", "provider", "crawl", "enrichment", "rules", "gsc"] = (
         "checkpoint"
     )
     processed: int

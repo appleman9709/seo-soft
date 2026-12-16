@@ -1,4 +1,4 @@
-"""Only a local, synthetic queue roundtrip. No business jobs or provider tools."""
+"""Local Celery worker: dispatch SQL jobs with server-side adapters only."""
 
 import logging
 from urllib.parse import quote
@@ -6,11 +6,14 @@ from uuid import UUID
 
 from celery import Celery
 
+from seo_optimus_backend.gsc.oauth import GoogleOAuth
 from seo_optimus_backend.local import BOOTSTRAP_QUEUE, LocalServices
 from seo_optimus_backend.telemetry import Operation, correlation, telemetry
 
 
-def create_celery(settings: LocalServices | None = None) -> Celery:
+def create_celery(
+    settings: LocalServices | None = None, *, google_oauth: GoogleOAuth | None = None
+) -> Celery:
     settings = settings or LocalServices()
     password = quote(settings.redis_password(), safe="")
     app = Celery(
@@ -42,6 +45,7 @@ def create_celery(settings: LocalServices | None = None) -> Celery:
 
     @app.task(
         name="jobs.execute",
+        shared=False,
         serializer="json",
         acks_late=True,
         reject_on_worker_lost=True,
@@ -54,7 +58,12 @@ def create_celery(settings: LocalServices | None = None) -> Celery:
         try:
             identifier = UUID(job_id)
             with correlation(job_id=identifier), telemetry().observe(Operation.JOB):
-                execute(identifier, local_engine(), control_engine())
+                execute(
+                    identifier,
+                    local_engine(),
+                    control_engine(),
+                    google_oauth=google_oauth,
+                )
         except Exception:
             # SQL state remains recoverable; never let Celery log raw DB errors.
             logging.getLogger(__name__).warning("JOB_EXECUTION_FAILED")

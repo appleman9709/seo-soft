@@ -11,7 +11,8 @@ def main() -> None:
     except ConfigurationError:
         raise SystemExit("CONFIG_INVALID (values withheld)") from None
     uvicorn.run(
-        "seo_optimus_api.main:app",
+        "seo_optimus_api.main:local_application",
+        factory=True,
         host="127.0.0.1",
         port=settings.api_port,
         access_log=False,

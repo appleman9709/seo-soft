@@ -6,6 +6,7 @@ import json
 import os
 
 from seo_optimus_backend.config import ConfigurationError
+from seo_optimus_backend.gsc.runtime import google_runtime
 from seo_optimus_backend.health import ReadinessMonitor, local_monitor
 from seo_optimus_backend.local import WORKER_NAME, LocalServices
 
@@ -40,7 +41,11 @@ def readiness(settings: LocalServices) -> ReadinessMonitor:
 
         await asyncio.to_thread(ping)
 
-    return ReadinessMonitor({**local_monitor(settings).probes, "worker": worker})
+    monitor = ReadinessMonitor({**local_monitor(settings).probes, "worker": worker})
+    runtime = google_runtime(settings)
+    if runtime:
+        monitor.probes["gsc"] = runtime.probe
+    return monitor
 
 
 async def check_ready(settings: LocalServices) -> int:

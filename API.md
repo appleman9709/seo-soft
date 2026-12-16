@@ -214,7 +214,7 @@ R=viewer and above, E=editor/owner (approver can read and approve; editing only 
 | GET /p/audits/{id}/issues | R | severity,rule,priority,status,page,cursor |
 | GET /p/pages | R | search,indexability,language |
 | GET /p/pages/{id}/snapshots | R | crawl observations |
-| POST /p/gsc/sync | E | integration_id,start_date,end_date,grains → job |
+| POST /p/gsc/sync | O (T10), E план | integration_id,start_date,end_date,grains → job |
 | GET /p/gsc/metrics | R | integration,period,grain,filters → series,totals,coverage |
 | POST /p/gsc/inspect | E | page_ids → job |
 | POST /p/keywords/import | E | CSV upload ref, market, source → job |
@@ -541,3 +541,169 @@ flow parents with `FLOW_RESUME_REQUIRED`. An optional `retest_issue_id` identifi
 an issue in a terminal report in the same project and records its baseline audit;
 retest runs a new fixture audit and comparison retains inconclusive/unknown results.
 This fixture flow does not enable a live crawl, paid adapter or CMS write.
+
+### T10 — local GSC connection (15.12.2026)
+
+The dev-only owner simulator uses a separate prefix `/p/gsc/fixture` to prevent
+confusion with live OAuth. GET returns synthetic connection status. POST /connect
+accepts an S256 challenge and issues a synthetic code/state for the server action.
+POST /callback verifies both plus the verifier and returns allowed fixture
+properties. PATCH /{integration_id} selects an exact property once; DELETE
+/{integration_id} disconnects. Both require If-Match with the quoted version
+(428 missing, 409 stale). Live integration endpoints above are not enabled.
+
+### T10 — GSC fixture sync (0010)
+
+Dev only: `POST /api/v1/projects/{project_id}/gsc/fixture/sync` requires ADMIN,
+a selected fixture property and Idempotency-Key. Body: integration_id,
+start_date and end_date (inclusive, 1–31 days), grains (1–5 distinct);
+type=gsc.fixture.sync, synthetic=true. Returns 202 with job and Location.
+Poll Jobs for progress and per-grain watermark/lag within this run.
+Generic job creation/retry cannot start this import. This is not live GSC sync.
+
+### T10 — Google OAuth (серверный контракт, выключен по умолчанию)
+
+При явно переданном GoogleOAuth и аутентификации владельца проекта:
+- POST /api/v1/projects/{project_id}/integrations/gsc/connect → 200
+  {authorization_url}, cookie __Host-gsc-session (Secure, HttpOnly,
+  SameSite=Lax, Path=/, 600 секунд). В браузере активна одна попытка.
+- GET /api/v1/oauth/gsc/callback?state=…&code=… → 303 на
+  /projects/{project_id}/settings, cookie удаляется. Повтор state, подмена
+  сессии, неоднозначные параметры отклоняются. Токены не возвращаются.
+
+Оба запроса требуют одного Bearer. Будущий HTTPS BFF должен передавать
+Bearer из серверной сессии и cookie, не журналировать query и не следовать
+303 автоматически. Прямая навигация Google к API без BFF не авторизует
+пользователя. Без адаптера для авторизованного запроса — 404.
+
+### T10 — HTTPS BFF Google OAuth
+
+Включается только при заданном серверном GSC_WEB_ORIGIN (канонический
+HTTPS origin без пути и завершающего слеша, переменная процесса web).
+POST /oauth/gsc/connect?project={uuid} требует совпадения Origin и Host,
+возвращает только проверенный URL Google и отдельную HttpOnly cookie.
+Redirect URI адаптера: {GSC_WEB_ORIGIN}/oauth/gsc/callback. GET этого
+адреса отдаёт промежуточную страницу, POST принимает форму того же сайта
+и вызывает GET API с Bearer и одноразовой cookie. В браузер возвращается
+303 только в настройки проекта, при ошибке с gsc_error=1.
+Локальный клиент API остаётся на фиксированном loopback; backend-адаптер
+настраивается отдельно и по умолчанию выключен.
+
+### T10 — восстановление SQL-реестра Google
+
+POST /api/v1/projects/{project_id}/integrations/gsc/recover?after={uuid}
+(ADMIN, настроенный OAuth-адаптер). Необязательный after — исключающий
+курсор по UUID. 200: checked, changed, next_cursor (null в конце).
+До 25 неотозванных записей за вызов. Без обмена кода и запросов к Google.
+Отсутствующий секрет не активирует pending; утрата активного секрета
+переводит запись в quarantined. Подтверждённый отзыв даёт revoked.
+
+### T10 — отзыв OAuth через проектный реестр
+
+База /api/v1/projects/{project_id}/integrations/gsc, ADMIN, адаптер включён.
+GET /grants?after={uuid} → items (до 25 пар id/status), next_cursor.
+DELETE /grants/{grant_id} → 200 {id,status}; удаляется доступ, а не строка.
+pending → 409 GSC_GRANT_PENDING. Только revoked подтверждает отзыв.
+quarantined означает локальную блокировку без подтверждения провайдера.
+Повтор DELETE не переотправляет отзыв. POST /recover также проверяет
+доверенные подтверждения для изолированных токенов; новые попытки отзыва
+не выполняются. Параметра для подтверждения со стороны клиента нет.
+
+### T10 — настройки подключений GSC
+
+При настроенном GSC_WEB_ORIGIN веб-сервер запрашивает список grant через
+сессионный клиент API только для ADMIN. Параметр grant_after — курсор UUID.
+DELETE /oauth/gsc/grants?project={uuid}&grant={uuid} требует HTTPS, совпадения
+Host/Origin, сессии и однозначных параметров. BFF возвращает только id и
+статус revoked или quarantined того же grant. Неопределённый результат
+не трактуется как успех и не запускает автоматический повтор.
+
+### T10 — выбор property активного Google grant
+
+База /api/v1/projects/{project_id}/integrations/gsc/grants/{grant_id}.
+GET /properties?offset=0 → items (до 25 точных siteUrl), next_offset или null.
+PATCH /property с {property_id} повторно читает доступные сайты до первой
+записи. Повтор того же выбора идемпотентен, другой → 409, недоступный → 422.
+GET списка grant возвращает также property_id. Только ADMIN и active.
+Адаптер Sites задаётся сервером отдельно, по умолчанию выключен.
+Контракт: https://developers.google.com/webmaster-tools/v1/sites/list
+и https://developers.google.com/webmaster-tools/v1/sites
+
+### T10 — Search Analytics по OAuth grant
+
+POST /api/v1/projects/{project_id}/gsc/sync с Idempotency-Key →
+202 JobOut и Location. integration_id — UUID активного grant с выбранным
+property; start_date/end_date включительно (1–31 день), grains — 1–5
+различных срезов. type=gsc.sync, synthetic=false. Пока grant и секреты
+доступны только владельцу, нужен ADMIN, а не E из целевого контракта.
+Маршруты общего запуска и повтора Jobs не принимают этот тип. При
+отключённом транспорте запуск недоступен. Статус и прогресс — через Jobs.
+Источник: https://developers.google.com/webmaster-tools/v1/searchanalytics/query
+
+### T10 — готовность локального адаптера GSC
+
+При GSC_ENABLED=1 GET /health/ready API и web, а также worker health ready
+добавляют checks.gsc (up/down). Проверяются конфигурация, доступность
+локального процесса по PID, совпадение подписанной отметки worker и запись
+в приватный каталог. Это не проверка прав Google или доступности сайта.
+При несовпадении ready возвращает 503, live не зависит от этой проверки.
+POST /api/v1/projects/{project_id}/gsc/sync при неготовности worker возвращает
+503 GSC_WORKER_NOT_READY до постановки в очередь. По умолчанию адаптер
+отключён, checks.gsc отсутствует. Внешних запросов при проверке нет.
+
+### T10 — ограничение запросов импорта GSC
+
+POST /api/v1/projects/{project_id}/gsc/sync без настроенных лимитов →
+503 GSC_QUOTA_NOT_CONFIGURED, задание не создаётся. При выполнении
+GSC_IMPORT_LIMITED означает исчерпание локального лимита,
+GSC_QUOTA_UNAVAILABLE — невозможность проверить счётчики. Задание
+завершается failed до первого завершённого среза или partial после него.
+Предыдущие факты незавершённого среза не заменяются. Ответ Google 429 на
+Search Analytics остаётся отдельным состоянием partial / GSC_LIMITED.
+Клиент не задаёт квоты и не получает счётчики других проектов.
+
+### T10 — ротация ключа grant
+
+POST /api/v1/projects/{project_id}/integrations/gsc/grants/{grant_id}/rotate-key
+(ADMIN, без тела). Целевую версию определяет только сервер. 200
+{rotated:true} — файл обновлён; {rotated:false} — текущая версия проверена.
+409 — ротация отключена, статус не active/quarantined или конфликт файлов.
+503 — worker не готов или ключ/запись недоступны. Для повтора используется
+тот же UUID. Не выдаёт ключи, токен или имя файла. Аудит gsc.oauth.key_verified
+означает успешную проверку, не обязательно новую запись.
+
+### T10 — недоступность AWS KMS
+
+Google OAuth маршруты описывают 503 Problem. GSC_VAULT_UNAVAILABLE не
+означает отзыв доступа. Если защита ключа не удалась до обмена кода,
+одноразовый state уже использован: начать новый connect после восстановления.
+Если зашифрованный grant записан, но его чтение не удалось, сохраняется
+pending. После восстановления выполнить POST /recover в контексте проекта;
+повторный обмен кода не требуется. При ошибке rotate-key повторить операцию
+после восстановления с тем же grant_id. Ключи и ARN через API не передаются.
+
+### T10 — сверка подписанных событий отзыва
+
+POST /api/v1/projects/{project_id}/integrations/gsc/recover использует
+опциональный серверный источник Google RISC. Формат запроса не меняется;
+источник, путь и JWT клиент не передаёт. При недоступности каталога —
+503 GSC_RECEIPT_UNAVAILABLE, при некорректной подписи или повреждённом
+событии — 409 GSC_RECEIPT_INVALID. Отсутствие файла в доступном каталоге
+или событие для другого токена не снимает карантин. Только проверенное
+подтверждение меняет статус на revoked. После отказа повторная сверка
+безопасна и не повторяет запрос отзыва.
+
+### T10 — браузерная сессия через OIDC-шлюз
+
+- Web POST /auth/session: только same-origin HTTPS через доверенный шлюз.
+  BFF берёт подписанное подтверждение из X-SEO-OIDC-Assertion, не из формы
+  или query. Успех — 204 и защищённая cookie, без токена в теле.
+- Внутренний POST /api/v1/auth/session: Bearer содержит одноразовое
+  подтверждение шлюза. 200 {handle, expires_in} только для BFF. Повтор,
+  неверная подпись, отсутствие MFA или истечение срока → 401. Лимит входа → 429.
+- В режиме GSC_OIDC_ISSUER BFF передаёт handle как Bearer и для обычных
+  запросов, и для обеих стадий OAuth. Другой сеанс того же пользователя
+  не может завершить callback. DELETE /api/v1/auth/session → 204, повтор
+  безопасен. Redis недоступен → 503 SESSION_UNAVAILABLE.
+- При выключенном режиме обмен и отзыв сессии недоступны. Локальный
+  /auth/dev-session не является резервным способом входа.

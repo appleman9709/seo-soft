@@ -164,7 +164,9 @@ class Repository:
         verified_scope(project.workspace_id, project.id, self.actor)
         return project
 
-    def audit(self, action: str, resource_id: UUID) -> None:
+    def audit(
+        self, action: str, resource_id: UUID, *, occurred_at: datetime | None = None
+    ) -> None:
         if self.workspace_id is None or action not in AUDIT_ACTIONS:
             raise AccessError()
         self.session.add(
@@ -175,6 +177,7 @@ class Repository:
                 actor_id=self.actor,
                 action=action,
                 resource_id=resource_id,
+                occurred_at=occurred_at,
                 request_id=self.request_id,
             )
         )

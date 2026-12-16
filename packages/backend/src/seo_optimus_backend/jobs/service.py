@@ -12,6 +12,7 @@ from seo_optimus_backend.audit.flow_schemas import FlowInput
 from seo_optimus_backend.audit.schemas import AuditInput
 from seo_optimus_backend.crawl.schemas import CrawlInput
 from seo_optimus_backend.enrichment.schemas import EnrichInput
+from seo_optimus_backend.gsc.importer import GrantSyncInput, SyncInput
 from seo_optimus_backend.identity.repository import AccessError, Repository
 from seo_optimus_backend.identity.schemas import Permission
 from seo_optimus_backend.jobs.models import Job, JobEvent, JobStep, Outbox, Schedule
@@ -184,6 +185,15 @@ def submit(
         from seo_optimus_backend.audit.service import initialize as initialize_audit
 
         initialize_audit(repo, job, data)
+    if isinstance(data, GrantSyncInput):
+        from seo_optimus_backend.gsc.analytics import selected
+
+        selected(repo, project_id, data.integration_id)
+    if isinstance(data, SyncInput):
+        from seo_optimus_backend.gsc.sync import connected
+
+        if not connected(repo, project_id, data.integration_id):
+            raise AccessError()
     if isinstance(data, FlowInput):
         from seo_optimus_backend.audit.flow import initialize as initialize_flow
 
@@ -193,7 +203,9 @@ def submit(
             workspace_id=project.workspace_id,
             project_id=project_id,
             job_id=job.id,
-            step_key="provider"
+            step_key="gsc"
+            if isinstance(data, (SyncInput, GrantSyncInput))
+            else "provider"
             if isinstance(data, ProviderJobInput)
             else "crawl"
             if isinstance(data, CrawlInput)
@@ -228,7 +240,9 @@ def snapshot(job: Job, repo: Repository | None = None) -> JobOut:
         type=JobType(data.type),
         status=JobStatus(job.status),
         progress=Progress(
-            stage="provider"
+            stage="gsc"
+            if isinstance(data, (SyncInput, GrantSyncInput))
+            else "provider"
             if isinstance(data, ProviderJobInput)
             else "crawl"
             if isinstance(data, CrawlInput)

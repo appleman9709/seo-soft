@@ -1,5 +1,5 @@
 import { identityClient } from "../../../../../../lib/identity";
-import { getWebConfig } from "../../../../../../lib/config";
+import { validFormOrigin } from "../../../../../../lib/identity";
 import { jobRoute } from "../../../../../../lib/jobs-route";
 import { isStatus } from "../../../../../../lib/jobs";
 
@@ -10,7 +10,7 @@ async function handle(request: Request, context: Context): Promise<Response> {
   const { projectId, parts = [] } = await context.params;
   const url = new URL(request.url);
   if (!jobRoute(projectId, parts, url, request.method)) return problem(422);
-  if (request.method === "POST" && request.headers.get("origin") !== `http://127.0.0.1:${String(getWebConfig().webPort)}`) return problem(403);
+  if (request.method === "POST" && !validFormOrigin(request.headers)) return problem(403);
   const client = await identityClient();
   const path = { project_id: projectId, job_id: parts[0] ?? "" };
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(5000)]);

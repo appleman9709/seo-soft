@@ -51,9 +51,11 @@ from seo_optimus_backend.identity.schemas import (
     ProjectOut,
     Role,
     Token,
+    Wire,
     WorkspaceInput,
     WorkspaceOut,
 )
+from seo_optimus_backend.identity.sessions import BrowserSessions
 from seo_optimus_backend.local import LocalServices
 
 router = APIRouter(
@@ -127,9 +129,7 @@ def version_lock(
     resource.updated_at = datetime.now(UTC)
 
 
-@router.post("/auth/dev-session", response_model=Token, operation_id="createDevSession")
-def dev_session(data: DevLogin, request: Request) -> Token:
-    verifier = dev_verifier(request)
+def limit_login() -> None:
     global _login_window
     with _login_lock:
         started, count = _login_window
@@ -139,6 +139,49 @@ def dev_session(data: DevLogin, request: Request) -> Token:
         if count >= 30:
             raise AccessError("RATE_LIMITED", 429)
         _login_window = (started, count + 1)
+
+
+class SessionOut(Wire):
+    handle: str
+    expires_in: int
+
+
+@router.post(
+    "/auth/session",
+    operation_id="createBrowserSession",
+    responses={429: {"model": Problem}},
+)
+def create_session(request: Request, credentials: Credentials) -> SessionOut:
+    sessions = request.app.state.token_verifier
+    if not isinstance(sessions, BrowserSessions):
+        raise AccessError()
+    limit_login()
+    if not credentials:
+        raise AccessError("AUTHENTICATION_REQUIRED", 401)
+    try:
+        handle, ttl = sessions.issue(credentials.credentials)
+    except IdentityError:
+        raise AccessError("AUTHENTICATION_REQUIRED", 401) from None
+    return SessionOut(handle=handle, expires_in=ttl)
+
+
+@router.delete("/auth/session", operation_id="revokeBrowserSession", status_code=204)
+def revoke_session(request: Request, credentials: Credentials) -> None:
+    sessions = request.app.state.token_verifier
+    if not isinstance(sessions, BrowserSessions):
+        raise AccessError()
+    if not credentials:
+        raise AccessError("AUTHENTICATION_REQUIRED", 401)
+    try:
+        sessions.revoke(credentials.credentials)
+    except IdentityError:
+        raise AccessError("AUTHENTICATION_REQUIRED", 401) from None
+
+
+@router.post("/auth/dev-session", response_model=Token, operation_id="createDevSession")
+def dev_session(data: DevLogin, request: Request) -> Token:
+    verifier = dev_verifier(request)
+    limit_login()
     return Token(access_token=verifier.issue(data.account))
 
 

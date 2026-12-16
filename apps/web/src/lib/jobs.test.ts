@@ -49,6 +49,12 @@ await test("audit rule jobs use durable batches with nullable ETA and cost", () 
   assert.equal(isJob({ ...fixture, type: "audit.rules", progress: { ...fixture.progress, stage: "rules", processed: 1, discovered: 5 }, cost: null }, project), true);
   assert.equal(isJob({ ...fixture, type: "audit.rules", synthetic: false, progress: { ...fixture.progress, stage: "rules" } }, project), false);
 });
+await test("Google grant jobs cannot be labelled as fixture jobs", () => {
+  const job = {...fixture, type: "gsc.sync", synthetic: false, progress: {...fixture.progress, stage: "gsc"}};
+  assert.ok(isJob(job, project));
+  assert.equal(isJob({...job, synthetic: true}, project), false);
+  assert.equal(isJob({...job, type: "gsc.fixture.sync"}, project), false);
+});
 await test("browser route only allows bounded reads and explicit cancellation", () => {
   const url = (query = "") => new URL(`http://127.0.0.1/jobs${query}`);
   assert.ok(jobRoute(project, [], url("?status=partial&limit=50"), "GET"));

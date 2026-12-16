@@ -37,11 +37,17 @@ class OIDCVerifier:
     keys: dict[str, jwt.PyJWK]
 
     def verify(self, token: str) -> Principal:
+        claims = self.verified_claims(token)
+        return Principal(self.issuer, str(claims["sub"]))
+
+    def verified_claims(self, token: str) -> dict[str, object]:
         try:
             if len(token) > 8192:
                 raise IdentityError()
             header = jwt.get_unverified_header(token)
-            if header.get("alg") != "RS256" or header.get("crit"):
+            if header.get("alg") != "RS256" or any(
+                k in header for k in ("crit", "jwk", "jku", "x5u", "x5c")
+            ):
                 raise IdentityError()
             key = self.keys[header["kid"]]
             if key.algorithm_name != "RS256":
@@ -57,8 +63,15 @@ class OIDCVerifier:
             subject = claims["sub"]
             if not isinstance(subject, str) or not 1 <= len(subject) <= 256:
                 raise IdentityError()
-            return Principal(self.issuer, subject)
-        except (jwt.PyJWTError, KeyError, TypeError, ValueError):
+            return claims
+        except (
+            jwt.PyJWTError,
+            KeyError,
+            TypeError,
+            ValueError,
+            OverflowError,
+            RecursionError,
+        ):
             raise IdentityError() from None
 
 
@@ -99,5 +112,12 @@ class DevVerifier:
             if claims["sub"] not in DEV_ACCOUNTS:
                 raise IdentityError()
             return Principal(DEV_ISSUER, claims["sub"])
-        except (jwt.PyJWTError, KeyError, TypeError, ValueError):
+        except (
+            jwt.PyJWTError,
+            KeyError,
+            TypeError,
+            ValueError,
+            OverflowError,
+            RecursionError,
+        ):
             raise IdentityError() from None

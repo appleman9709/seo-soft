@@ -61,6 +61,21 @@ def local_credentials(root: Path) -> tuple[bytes, ...]:
     if garage.exists() or garage.is_symlink():
         settings = settings or LocalServices(root)
         values.extend(value.encode() for value in settings.storage_credentials())
+    runtime = root / ".data/runtime"
+    if runtime.exists() or runtime.is_symlink():
+        settings = settings or LocalServices(root)
+        runtime = settings._private_path("runtime")
+        for path in (runtime / "gsc_key", *runtime.glob("gsc_grant_key_*")):
+            if path.exists() or path.is_symlink():
+                values.append(settings._password("runtime/" + path.name).encode())
+        oauth = runtime / "gsc_client_secret"
+        if oauth.exists() or oauth.is_symlink():
+            values.append(
+                settings._read_private("runtime/gsc_client_secret").strip().encode()
+            )
+        session = runtime / "gsc_aws_session"
+        if session.exists() or session.is_symlink():
+            values.extend(item.encode() for item in settings.kms_credentials())
     return tuple(values)
 
 

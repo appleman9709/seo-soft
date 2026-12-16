@@ -1,3 +1,7 @@
+import { GoogleGrants } from "../../../../components/google-grants";
+import { GoogleConnect } from "../../../../components/google-connect";
+import { googleOrigin } from "../../../../lib/google-bff";
+import { GscFixture } from "../../../../components/gsc-fixture";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { identityClient, sessionCookie } from "../../../../lib/identity";
@@ -40,6 +44,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   return <Shell key={project.id} lang={lang} project={project} choices={selectedChoices} canEdit={canEdit} view={view} languageHref={languageHref}>
     <div className="page-heading"><p className="eyebrow">{project.name}</p><h1>{t[view]}</h1></div>
     <form className="account-action" action={logout}><input type="hidden" name="lang" value={lang} /><button className="text-button">{shellExtras[lang].logout}</button></form>
+    {view === "settings" && access.data.permissions.includes("admin") && googleOrigin() ? <GoogleConnect project={project.id} ru={lang === "ru"} failed={query.gsc_error === "1"}><GoogleGrants project={project.id} ru={lang === "ru"} cursor={query.grant_after} /></GoogleConnect> : null}
+    {view === "settings" && access.data.permissions.includes("admin") ? <GscFixture project={project.id} lang={lang} failed={query.fixture_error === "1"} /> : null}
     {!projects?.data ? <p role="alert">{t.unavailable}</p> : null}
     {view === "audit" ? <><AuditStart project={project.id} lang={lang} query={query} canEdit={canEdit} /><AuditReport project={project.id} lang={lang} query={query} canEdit={canEdit} /></> : view === "tasks" ? <TaskList project={project.id} lang={lang} query={query} /> : view === "jobs" ? <JobsPanel key={`${project.id}:${status ?? ""}:${cursor ?? ""}:${job ?? ""}`} project={project.id} lang={lang} canEdit={canEdit} {...(status ? { status } : {})} {...(cursor ? { cursor } : {})} {...(job ? { initialJob: job } : {})} invalid={invalid} /> : <>
       {view === "overview" ? <section><h2>{t.unconfigured}</h2><p>{t.unconfiguredBody}</p></section> : null}

@@ -14,7 +14,7 @@ from redis.backoff import NoBackoff
 from seo_optimus_backend.local import PROBE_ROLE, LocalServices
 from seo_optimus_backend.schemas import StrictModel
 
-Dependency = Literal["postgres", "redis", "storage", "worker"]
+Dependency = Literal["postgres", "redis", "storage", "worker", "gsc"]
 Probe = Callable[[], Awaitable[None]]
 CheckState = Literal["up", "down"]
 

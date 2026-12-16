@@ -1,8 +1,9 @@
 "use server";
 
+import { googleOrigin } from "../../lib/google-bff";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { checkFormOrigin, identityClient, sessionCookie } from "../../lib/identity";
+import { checkFormOrigin, identityClient, managedLogin, sessionCookie } from "../../lib/identity";
 import { language } from "../../lib/identity-copy";
 import { getWebConfig } from "../../lib/config";
 
@@ -18,16 +19,25 @@ function destination(form: FormData, values: Record<string, string> = {}): strin
 export async function login(form: FormData): Promise<void> {
   await checkFormOrigin();
   const account = field(form, "account");
-  if (!getWebConfig().devAuthEnabled || (account !== "owner" && account !== "colleague")) redirect("/login?error=1");
+  if (managedLogin || !getWebConfig().devAuthEnabled || (account !== "owner" && account !== "colleague")) redirect("/login?error=1");
   const result = await (await identityClient()).POST("/api/v1/auth/dev-session", { body: { account }, signal: AbortSignal.timeout(5000) }).catch(() => undefined);
   if (!result?.data) redirect("/login?error=1");
-  (await cookies()).set(sessionCookie, result.data.access_token, { httpOnly: true, sameSite: "strict", secure: false, path: "/", maxAge: 1800 });
+  (await cookies()).set(sessionCookie, result.data.access_token, { httpOnly: true, sameSite: "strict", secure: Boolean(googleOrigin()), path: "/", maxAge: 1800 });
   redirect(destination(form));
 }
 
 export async function logout(): Promise<void> {
   await checkFormOrigin();
-  (await cookies()).delete(sessionCookie);
+  const jar = await cookies();
+  if (managedLogin) {
+    const result = await (await identityClient()).DELETE("/api/v1/auth/session", {
+      signal: AbortSignal.timeout(5000),
+    }).catch(() => undefined);
+    for (const name of [sessionCookie, "__Host-gsc-session"]) {
+      jar.set(name, "", {path: "/", maxAge: 0, httpOnly: true, secure: true, sameSite: "strict"});
+    }
+    if (result?.response.status !== 204 && result?.response.status !== 401) redirect("/login?error=logout");
+  } else jar.delete(sessionCookie);
   redirect("/login");
 }
 

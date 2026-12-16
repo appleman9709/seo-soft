@@ -1,6 +1,6 @@
 # Backlog разработки SEO Optimus AI
 
-Версия 1.1 | Обновление 14.12.2026: T00–T09 DONE, T10–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
+Версия 1.1 | Обновление 16.12.2026: T00–T09 DONE, T10 IN_PROGRESS, T11–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
 
 ## R0 — Foundation
 | ID | Задача / размер | Depends | Deliverable и acceptance |
@@ -259,6 +259,32 @@
 - **Scope:** only explicitly synthetic audits enabled.
   CSV covers one bounded page. Production/live and paid providers are not enabled.
 - **Next ID:** T10 (TODO); not started.
+
+### T10 — execution status
+
+- **IN_PROGRESS**, Codex, 15.12.2026. Daily Search Analytics reader with bounded pagination, grain separation, freshness and partial/error handling. Synthetic responses only.
+- Six focused tests and `make check` passed. [Evidence and limitations](./Plan.md#422-t10--gsc-oauth-и-импорт).
+- 15.12.2026: dev-only owner connection simulator, single-use state/code, PKCE, property selection and disconnect. Migration 0009, forced RLS, generated client and settings UI. make check PASS; scoped migration/connection integration 12 PASS, focused Chromium 1 PASS. See Plan 4.22 for errors and reruns.
+- 15.12.2026: T10 IN_PROGRESS — fixture daily storage (0010), worker checkpoint, per-grain watermark, idempotent reimport, typed API and settings → Jobs. Local make check passed; 14 PostgreSQL tests and 1 Playwright scenario passed. [Evidence](./Plan.md#422-t10--gsc-oauth-и-импорт).
+- 15.12.2026: T10 IN_PROGRESS — internal fixture Inspection quota reservations, critical-first sampling, rolling minute/day limits and concurrent deduplication. make check and 2 local GSC integration tests passed. See Plan §4.22.
+- 15.12.2026: T10 IN_PROGRESS — Google OAuth core, local encrypted refresh tokens and revocation quarantine. Two offline tests and make check passed (Plan §4.22). No live transport.
+- 15.12.2026: T10 IN_PROGRESS — authenticated connect/callback, session binding, fixed HTTPS transport, generated client. Six focused tests passed offline (Plan §4.22); disabled by default.
+- 15.12.2026: T10 IN_PROGRESS — opt-in HTTPS BFF and settings control, Strict session preserved. make check and local Chromium cross-site callback with synthetic API passed (Plan §4.22).
+- 15.12.2026: T10 IN_PROGRESS — per-grant envelope encryption, injected key wrapper, persistent revocation confirmation and fail-closed reconciliation. make check and 3 PostgreSQL tests passed on final run (Plan §4.22).
+- 15.12.2026: T10 IN_PROGRESS — migration 0011, scoped grant intents and bounded recovery after SQL rollback. make check and 17 PostgreSQL tests passed (Plan §4.22).
+- 15.12.2026: T10 IN_PROGRESS — owner grant listing, serialized revocation and receipt reconciliation. make check and 7 PostgreSQL GSC tests passed (Plan §4.22).
+- 15.12.2026: T10 IN_PROGRESS — owner settings, paginated grants, confirmed revoke and quarantine UX. make check and local HTTPS Chromium smoke with synthetic API passed (Plan §4.22).
+- 15.12.2026: T10 IN_PROGRESS — Sites adapter, scoped property selection, migration 0012 and settings UI. make check, 22 PostgreSQL tests and local HTTPS Chromium smoke passed (Plan §4.22).
+- 15.12.2026: T10 IN_PROGRESS — grant-backed Search Analytics job, per-slice access recheck, isolated storage 0013, typed API and settings. make check, 23 PostgreSQL tests and Chromium smoke with synthetic API passed (Plan §4.22).
+- 15.12.2026: T10 IN_PROGRESS — shared local GSC runtime, signed worker configuration check and import admission gate. make check, 8 GSC integration tests and separate API/web/Celery smoke passed with synthetic credentials (Plan §4.22).
+- 15.12.2026: T10 IN_PROGRESS — atomic Redis import limits, per-page admission, fail-closed config and UI states. make check and 13 GSC integration tests passed (Plan §4.22).
+- 15.12.2026: T10 IN_PROGRESS — versioned local grant keys and owner-only atomic rotation. Recovery before/after replacement, concurrent retries and quarantine verified. make check passed on rerun; 15 GSC integration tests passed (Plan §4.22).
+- 15.12.2026: T10 IN_PROGRESS — optional AWS KMS wrapper, pre-exchange protection, recovery and ARN rotation. make check and 16 local GSC integration tests passed with synthetic providers; no live AWS/IAM checks (Plan §4.22).
+- 15.12.2026: T10 IN_PROGRESS — opt-in verification of signed Google RISC token revocations, quarantine and outage recovery. make check and 17 local GSC integration tests passed with synthetic events (Plan §4.22).
+- 16.12.2026: T10 IN_PROGRESS — managed gateway session, signed MFA assertion, revocable Redis session and HTTPS BFF. make check, 18 integration tests, synthetic gateway Chromium smoke and fixture GSC E2E passed (Plan §4.22). No live IdP.
+- **16.12.2026 — T10 IN_PROGRESS, Codex.** Local acceptance passed. Added grant-bound Inspection quota reservations, five-grain/two-day lag and reimport regression, OAuth scope checks, GSC responsive/axe checks and local credential scan coverage. [Evidence and limits](./Plan.md#422-t10--gsc-oauth-и-импорт).
+- **Verification:** make check 356 passed; dependencies, secrets, OpenAPI and build passed. Integration 98 passed / 1 opt-in container recreation skipped. E2E 16 passed; extended GSC scenario passed separately at 1440/768/375. No live provider calls.
+- **Next:** T10 remote CI on the reviewed branch before DONE; T11 not started. Live gateway, event delivery and provider/IAM verification remain outside offline acceptance.
 
 ## R1 — MVP analytics
 | ID | Задача / размер | Depends | Deliverable и acceptance |

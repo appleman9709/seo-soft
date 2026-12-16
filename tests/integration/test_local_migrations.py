@@ -122,7 +122,7 @@ def test_transaction_failure_rolls_back_and_retry_recovers(database: str) -> Non
         command.upgrade(config, "head")
         assert (
             MigrationContext.configure(connection).get_current_revision()
-            == "0008_tasks"
+            == "0013_gsc_daily"
         )
 
 
@@ -143,7 +143,7 @@ def test_unknown_revision_fails_closed(database: str) -> None:
     with migration_connection(settings, database) as connection:
         assert (
             MigrationContext.configure(connection).get_current_revision()
-            == "0008_tasks"
+            == "0013_gsc_daily"
         )
 
 
@@ -358,3 +358,68 @@ def test_probe_role_cannot_install_bootstrap_extensions(database: str) -> None:
     ) as connection:
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             connection.execute("CREATE EXTENSION vector")
+
+
+def test_gsc_upgrade_from_tasks(database: str) -> None:
+    with migration_connection(LocalServices(ROOT), database) as connection:
+        config = migration_config(ROOT)
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0008_tasks")
+        command.upgrade(config, "head")
+        assert connection.exec_driver_sql(
+            "SELECT relrowsecurity AND relforcerowsecurity FROM pg_class "
+            "WHERE relname='gsc_fixture_connections'"
+        ).scalar_one()
+        command.check(config)
+
+
+def test_daily_upgrade_from_gsc(database: str) -> None:
+    with migration_connection(LocalServices(ROOT), database) as connection:
+        config = migration_config(ROOT)
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0009_gsc")
+        command.upgrade(config, "head")
+        assert connection.exec_driver_sql(
+            "SELECT relrowsecurity AND relforcerowsecurity FROM pg_class "
+            "WHERE relname='gsc_fixture_daily'"
+        ).scalar_one()
+        command.check(config)
+
+
+def test_grant_upgrade_from_daily(database: str) -> None:
+    with migration_connection(LocalServices(ROOT), database) as connection:
+        config = migration_config(ROOT)
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0010_gsc_daily")
+        command.upgrade(config, "head")
+        assert connection.exec_driver_sql(
+            "SELECT relrowsecurity AND relforcerowsecurity FROM pg_class "
+            "WHERE relname='gsc_grants'"
+        ).scalar_one()
+        command.check(config)
+
+
+def test_property_upgrade_from_grants(database: str) -> None:
+    with migration_connection(LocalServices(ROOT), database) as connection:
+        config = migration_config(ROOT)
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0011_gsc_grants")
+        command.upgrade(config, "head")
+        assert connection.exec_driver_sql(
+            "SELECT relrowsecurity AND relforcerowsecurity FROM pg_class "
+            "WHERE relname='gsc_grants'"
+        ).scalar_one()
+        command.check(config)
+
+
+def test_grant_daily_upgrade_from_property(database: str) -> None:
+    with migration_connection(LocalServices(ROOT), database) as connection:
+        config = migration_config(ROOT)
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0012_gsc_property")
+        command.upgrade(config, "head")
+        assert connection.exec_driver_sql(
+            "SELECT relrowsecurity AND relforcerowsecurity FROM pg_class "
+            "WHERE relname='gsc_grant_daily'"
+        ).scalar_one()
+        command.check(config)

@@ -53,6 +53,18 @@ IDS = frozenset(
 )
 AUDIT_ACTIONS = frozenset(
     {
+        "gsc.connected",
+        "gsc.selected",
+        "gsc.oauth.pending",
+        "gsc.oauth.key_verified",
+        "gsc.oauth.quarantined",
+        "gsc.oauth.authorized",
+        "gsc.oauth.property_selected",
+        "gsc.oauth.revoked",
+        "gsc.oauth.reconciled",
+        "gsc.disconnected",
+        "gsc.fixture.inspection_reserved",
+        "gsc.inspection_reserved",
         "workspace.created",
         "workspace.updated",
         "workspace.disabled",

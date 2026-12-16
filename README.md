@@ -423,3 +423,25 @@ POST /api/v1/projects/{id}/enrichments references a terminal synthetic crawl; sa
 results/raw/diff contracts are in [API](./API.md). Live websites/PSI/paid/CMS stay off.
 Missing field metrics unknown, lab metrics explicitly synthetic; rules/audit UI T08/T09.
 Acceptance evidence: [Plan 4.19](./Plan.md#419-t07--js--psi-sampling).
+
+### T10 — локальная проверка Google Search Console
+
+Для проверки без Google используйте только локальный тестовый вход:
+в настройках своего синтетического проекта выберите тестовое подключение,
+сохраните property и запустите импорт за день. В Jobs появится GSC (fixture).
+Данные не поступают в таблицу фактов OAuth. Удаление тестового подключения
+очищает его тестовые факты. Автоматический сценарий: [gsc.spec.ts](./tests/e2e/gsc.spec.ts).
+
+После `make infra-up` и `make migrate` профильная проверка на выделенных
+тестовых БД PostgreSQL и локальном Redis:
+
+```sh
+RUN_LOCAL_MIGRATION_TESTS=1 uv run --locked --all-packages pytest -q \
+  tests/integration/test_browser_session.py tests/integration/test_google_routes.py \
+  tests/integration/test_gsc_connection.py tests/integration/test_gsc_sync.py \
+  tests/integration/test_gsc_quota.py tests/integration/test_local_migrations.py
+```
+
+Режим с настоящими провайдерами выключен по умолчанию. Тестовые аккаунты
+не подходят для него. Границы интеграции и настройки — [SECURITY](./SECURITY.md),
+маршруты — [API](./API.md), протокол приёмки — [Plan §4.22](./Plan.md#422-t10--gsc-oauth-и-импорт).

@@ -1,5 +1,6 @@
-"""Local health and T01 tenant endpoints. External providers remain disabled."""
+"""Local API. Google transports require explicit runtime configuration."""
 
+import os
 from collections.abc import Awaitable, Callable
 from uuid import uuid4
 
@@ -15,13 +16,17 @@ from seo_optimus_api.audit import router as audit_router
 from seo_optimus_api.audit_flow import router as audit_flow_router
 from seo_optimus_api.crawl import router as crawl_router
 from seo_optimus_api.enrichment import router as enrichment_router
+from seo_optimus_api.google import router as google_router
+from seo_optimus_api.gsc import router as gsc_router
 from seo_optimus_api.identity import router
 from seo_optimus_api.jobs import router as jobs_router
 from seo_optimus_api.limits import BodyLimit
 from seo_optimus_api.tasks import router as tasks_router
 from seo_optimus_api.usage import router as usage_router
 from seo_optimus_backend import APPLICATION_NAME
-from seo_optimus_backend.config import load_settings
+from seo_optimus_backend.config import ConfigurationError, load_settings
+from seo_optimus_backend.gsc.oauth import GoogleOAuth
+from seo_optimus_backend.gsc.runtime import GoogleRuntime, google_runtime
 from seo_optimus_backend.health import (
     Liveness,
     Readiness,
@@ -31,6 +36,8 @@ from seo_optimus_backend.health import (
 from seo_optimus_backend.identity.auth import TokenVerifier
 from seo_optimus_backend.identity.repository import AccessError
 from seo_optimus_backend.identity.schemas import Problem
+from seo_optimus_backend.identity.sessions import BrowserSessions
+from seo_optimus_backend.local import LocalServices
 from seo_optimus_backend.telemetry import Operation, correlation, telemetry
 from seo_optimus_backend.usage.gateway import Registry, local_registry
 
@@ -42,8 +49,15 @@ def create_app(
     token_verifier: TokenVerifier | None = None,
     dev_auth_enabled: bool | None = None,
     provider_registry: Registry | None = None,
+    google_oauth: GoogleOAuth | None = None,
+    runtime: GoogleRuntime | None = None,
 ) -> FastAPI:
     monitor = monitor or local_monitor()
+    if runtime is not None:
+        google_oauth = runtime.adapter
+        monitor = ReadinessMonitor(
+            {**monitor.probes, "gsc": runtime.probe}, monitor.timeout
+        )
     application = FastAPI(
         title=APPLICATION_NAME,
         version="0.0.0",
@@ -58,7 +72,16 @@ def create_app(
         if dev_auth_enabled is None
         else dev_auth_enabled
     )
+    if (
+        isinstance(token_verifier, BrowserSessions)
+        and application.state.dev_auth_enabled
+    ):
+        raise ConfigurationError()
     application.include_router(router)
+    application.state.google_runtime = runtime
+    application.state.google_oauth = google_oauth
+    application.include_router(google_router)
+    application.include_router(gsc_router)
     application.include_router(jobs_router)
     application.include_router(tasks_router)
     application.include_router(crawl_router)
@@ -169,6 +192,21 @@ def create_app(
         return report
 
     return application
+
+
+def local_application() -> FastAPI:
+    # Keep schema generation independent of mounted OAuth credentials.
+    settings = LocalServices()
+    runtime = google_runtime(settings)
+    issuer = os.environ.get("GSC_OIDC_ISSUER")
+    if runtime is not None and issuer is None:
+        raise ConfigurationError()
+    sessions = BrowserSessions(settings, issuer) if issuer is not None else None
+    return create_app(
+        runtime=runtime,
+        token_verifier=sessions,
+        dev_auth_enabled=settings.config.dev_auth_enabled,
+    )
 
 
 app = create_app()

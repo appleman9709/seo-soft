@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export default async function Home(): Promise<ReactNode> {
   const health = await fetchReadiness();
   const labels = { up: "Доступен", down: "Недоступен", unknown: "Не проверен" };
-  const names = { api: "API", postgres: "PostgreSQL", redis: "Redis", storage: "Хранилище" };
+  const names = { api: "API", postgres: "PostgreSQL", redis: "Redis", storage: "Хранилище", gsc: "Google Search Console (конфигурация)" };
 
   return (
     <main>
