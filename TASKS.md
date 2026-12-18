@@ -1,6 +1,6 @@
 # Backlog разработки SEO Optimus AI
 
-Версия 1.1 | Обновление 16.12.2026: T00–T10 DONE, T11–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
+Версия 1.1 | Обновление 18.12.2026: T00–T10 DONE, T11 IN_PROGRESS, T12–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
 
 ## R0 — Foundation
 | ID | Задача / размер | Depends | Deliverable и acceptance |
@@ -291,6 +291,18 @@
 - **16.12.2026 — T10 IN_PROGRESS, Codex.** Local acceptance passed. Added grant-bound Inspection quota reservations, five-grain/two-day lag and reimport regression, OAuth scope checks, GSC responsive/axe checks and local credential scan coverage. [Evidence and limits](./Plan.md#422-t10--gsc-oauth-и-импорт).
 - **Verification:** make check 356 passed; dependencies, secrets, OpenAPI and build passed. Integration 98 passed / 1 opt-in container recreation skipped. E2E 16 passed; extended GSC scenario passed separately at 1440/768/375. No live provider calls.
 - 16.12.2026: remote CI confirmed for 43ab734; see [Plan §4.22](./Plan.md#422-t10--gsc-oauth-и-импорт).
+
+### T11 — execution status
+
+- **IN_PROGRESS** · Codex · 17.12.2026. T09/T10 complete. First slice: scoped daily comparisons, weighted position, CTR by sums, missing/provisional coverage and RU/EN overview. Read-only RLS migration 0014, fixture isolation, API and generated client.
+- **Checks:** make check passed on rerun (366 tests), 46 focused integration tests, 1 Chromium GSC scenario, migrate and OpenAPI passed. Intermittent macOS process-group PermissionError recorded in [Plan §4.23](./Plan.md#423-t11--gsc-analytics-и-обзор). No live Google or remote CI.
+- 17.12.2026: T11 IN_PROGRESS — query/page reports, scoped keyset pagination, shared filters and observed-day coverage. Updated API, generated client and RU/EN overview. make check (366), 46 focused integrations and 1 Chromium GSC scenario passed. [Evidence](./Plan.md#423-t11--gsc-analytics-и-обзор).
+- 17.12.2026: T11 IN_PROGRESS — versioned change signals for totals and individual query/page rows, comparison gates, metric evidence and RU/EN UI. make check (374), 46 focused integrations, GSC Playwright and synthetic positive Chromium smoke passed. [Evidence](./Plan.md#423-t11--gsc-analytics-и-обзор).
+- 17.12.2026: T11 IN_PROGRESS — sampled URL Inspection, worker access checks, Redis admission, migration 0015, typed endpoints and settings → Jobs UI. make check (379), 48 focused integrations, 1 GSC fixture E2E and separate synthetic HTTPS Chromium smoke passed. No live calls. [Evidence](./Plan.md#423-t11--gsc-analytics-и-обзор).
+- 17.12.2026: T11 IN_PROGRESS — scoped project overview API and RU/EN dashboard with GSC totals, date coverage, comparison, daily trend, latest audit and open issue groups. make check (379), 54 focused integration tests and 2 Chromium scenarios passed. [Evidence](./Plan.md#423-t11--gsc-analytics-и-обзор).
+- **18.12.2026 — T11 IN_PROGRESS, Codex.** Local FR-03 acceptance passed. Added [combined overview regression](./tests/integration/test_gsc_overview.py) for two 28-day periods, audit issues and source isolation. Updated [API](./API.md) and [local instructions](./README.md).
+- **Checks:** make check 379 passed; dependency audit clean. Integration 102 passed / 1 optional container recreation skipped, plus the new overview test passed separately. Chromium 16 passed. Local dashboard API p95 62.8 ms over 50 sequential synthetic requests, not a production benchmark. [Evidence and limitations](./Plan.md#423-t11--gsc-analytics-и-обзор).
+- **Next:** T11 remote CI on the reviewed branch before DONE. T12 not started.
 
 ## R1 — MVP analytics
 | ID | Задача / размер | Depends | Deliverable и acceptance |

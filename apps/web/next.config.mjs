@@ -7,7 +7,7 @@ getWebConfig();
 /** @param {string} phase @returns {import('next').NextConfig} */
 export default function nextConfig(phase) {
   return {
-    logging: { incomingRequests: { ignore: [/^\/oauth\/gsc\/callback/] } },
+    logging: { incomingRequests: { ignore: [/^\/oauth\/gsc\/callback/, /^\/projects\/[^/]+\/overview/] } },
     poweredByHeader: false,
     turbopack: { root: fileURLToPath(new URL("../..", import.meta.url)) },
     // Next emits global route aliases separately for dev/build. Never include both.

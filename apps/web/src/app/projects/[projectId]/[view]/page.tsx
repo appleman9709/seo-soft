@@ -1,3 +1,5 @@
+import { ProjectOverview } from "../../../../components/project-overview";
+import { GscComparison } from "../../../../components/gsc-comparison";
 import { GoogleGrants } from "../../../../components/google-grants";
 import { GoogleConnect } from "../../../../components/google-connect";
 import { googleOrigin } from "../../../../lib/google-bff";
@@ -40,7 +42,13 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const job = typeof query.job === "string" && uuid.test(query.job) ? query.job : undefined;
   const invalid = Boolean((query.status && !status) || (query.cursor && !cursor) || (query.job && !job));
   const canEdit = access.data.permissions.includes("edit");
-  const languageHref = `/projects/${project.id}/${view}?${new URLSearchParams({ lang: lang === "ru" ? "en" : "ru", ...(status ? { status } : {}), ...(cursor ? { cursor } : {}), ...(job ? { job } : {}) }).toString()}`;
+  const comparison = view === "overview" && query.integration !== undefined;
+  const comparisonParams = new URLSearchParams();
+  if (view === "overview") for (const key of ["site", "integration", "source", "grain", "start", "end", "group_by", "page", "query", "country", "device", "report_cursor"]) {
+    const value = query[key];
+    if (typeof value === "string") comparisonParams.set(key, value);
+  }
+  const languageHref = `/projects/${project.id}/${view}?${new URLSearchParams({ ...Object.fromEntries(comparisonParams), lang: lang === "ru" ? "en" : "ru", ...(status ? { status } : {}), ...(cursor ? { cursor } : {}), ...(job ? { job } : {}) }).toString()}`;
   return <Shell key={project.id} lang={lang} project={project} choices={selectedChoices} canEdit={canEdit} view={view} languageHref={languageHref}>
     <div className="page-heading"><p className="eyebrow">{project.name}</p><h1>{t[view]}</h1></div>
     <form className="account-action" action={logout}><input type="hidden" name="lang" value={lang} /><button className="text-button">{shellExtras[lang].logout}</button></form>
@@ -48,7 +56,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     {view === "settings" && access.data.permissions.includes("admin") ? <GscFixture project={project.id} lang={lang} failed={query.fixture_error === "1"} /> : null}
     {!projects?.data ? <p role="alert">{t.unavailable}</p> : null}
     {view === "audit" ? <><AuditStart project={project.id} lang={lang} query={query} canEdit={canEdit} /><AuditReport project={project.id} lang={lang} query={query} canEdit={canEdit} /></> : view === "tasks" ? <TaskList project={project.id} lang={lang} query={query} /> : view === "jobs" ? <JobsPanel key={`${project.id}:${status ?? ""}:${cursor ?? ""}:${job ?? ""}`} project={project.id} lang={lang} canEdit={canEdit} {...(status ? { status } : {})} {...(cursor ? { cursor } : {})} {...(job ? { initialJob: job } : {})} invalid={invalid} /> : <>
-      {view === "overview" ? <section><h2>{t.unconfigured}</h2><p>{t.unconfiguredBody}</p></section> : null}
+      {comparison ? <GscComparison project={project.id} lang={lang} query={query} /> : view === "overview" ? <ProjectOverview project={project.id} lang={lang} query={query} canEdit={canEdit} admin={access.data.permissions.includes("admin")} /> : null}
       <section><h2>{project.name}</h2><p className="muted">{t.source}</p><dl className="facts"><div><dt>URL</dt><dd>{project.primary_url}</dd></div><div><dt>{t.locale}</dt><dd>{project.default_locale}</dd></div><div><dt>{t.timezone}</dt><dd>{project.timezone}</dd></div><div><dt>{t.budget}</dt><dd>{project.monthly_budget_usd} USD</dd></div><div><dt>{t.role}</dt><dd>{access.data.role}</dd></div></dl><a href={`/workspaces?${new URLSearchParams({ lang, workspace: project.workspace_id, project: project.id }).toString()}`}>{t.manage}</a></section>
     </>}
   </Shell>;

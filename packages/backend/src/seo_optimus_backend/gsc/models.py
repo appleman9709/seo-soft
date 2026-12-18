@@ -8,6 +8,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     Numeric,
     String,
     UniqueConstraint,
@@ -15,6 +16,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from seo_optimus_backend.crawl.models import scoped_fk
 from seo_optimus_backend.identity.models import Base, ProjectChild
 
 
@@ -107,3 +109,27 @@ class GoogleGrant(ProjectChild, Base):
     actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     status: Mapped[str] = mapped_column(String(16))
     property_id: Mapped[str | None] = mapped_column(String(2048))
+
+
+class Inspection(ProjectChild, Base):
+    __tablename__ = "gsc_inspections"
+    __table_args__ = (
+        scoped_fk("gsc_grants", "integration_id"),
+        scoped_fk("pages", "page_id"),
+        scoped_fk("jobs", "job_id"),
+        UniqueConstraint("job_id", "page_id"),
+        CheckConstraint(
+            "status IN ('observed','unknown','deferred','already_reserved','error')"
+        ),
+        Index("ix_gsc_inspection_page", "project_id", "page_id", "inspected_at"),
+    )
+    integration_id: Mapped[UUID]
+    page_id: Mapped[UUID]
+    job_id: Mapped[UUID]
+    inspected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(24))
+    verdict: Mapped[str | None] = mapped_column(String(40))
+    coverage_state: Mapped[str | None] = mapped_column(String(1024))
+    google_canonical: Mapped[str | None] = mapped_column(String(8192))
+    user_canonical: Mapped[str | None] = mapped_column(String(8192))
+    result: Mapped[dict[str, object]] = mapped_column(JSONB)

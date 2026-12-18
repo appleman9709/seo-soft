@@ -53,6 +53,8 @@ await test("Google grant jobs cannot be labelled as fixture jobs", () => {
   const job = {...fixture, type: "gsc.sync", synthetic: false, progress: {...fixture.progress, stage: "gsc"}};
   assert.ok(isJob(job, project));
   assert.equal(isJob({...job, synthetic: true}, project), false);
+  assert.ok(isJob({...job, type: "gsc.inspect"}, project));
+  assert.equal(isJob({...job, type: "gsc.inspect", synthetic: true}, project), false);
   assert.equal(isJob({...job, type: "gsc.fixture.sync"}, project), false);
 });
 await test("browser route only allows bounded reads and explicit cancellation", () => {

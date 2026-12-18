@@ -12,6 +12,7 @@ from seo_optimus_backend.audit.schemas import AuditInput
 from seo_optimus_backend.crawl.schemas import CrawlInput
 from seo_optimus_backend.enrichment.schemas import EnrichInput
 from seo_optimus_backend.gsc.importer import GrantSyncInput, SyncInput
+from seo_optimus_backend.gsc.inspection_schemas import InspectInput
 from seo_optimus_backend.identity.schemas import Wire
 from seo_optimus_backend.jobs.states import JobStatus as JobStatus
 from seo_optimus_backend.usage.contracts import CostOut, ProviderRequest
@@ -25,6 +26,7 @@ class JobType(StrEnum):
     AUDIT = "audit.rules"
     GSC = "gsc.fixture.sync"
     GSC_GRANT = "gsc.sync"
+    GSC_INSPECT = "gsc.inspect"
     FLOW = "audit.flow"
 
 
@@ -85,6 +87,7 @@ JobInput = (
     | FlowInput
     | SyncInput
     | GrantSyncInput
+    | InspectInput
 )
 job_input = TypeAdapter(JobInput)
 

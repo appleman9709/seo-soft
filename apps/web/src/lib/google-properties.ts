@@ -48,3 +48,35 @@ export async function importSearchDay(project: string, grant: string, day: strin
   if (error && "code" in error && error.code === "GSC_QUOTA_NOT_CONFIGURED") return "quota_missing";
   return data && data.project_id === project && data.type === "gsc.sync" && !data.synthetic && uuid.test(data.id) ? data.id : null;
 }
+
+export async function inspectionPages(project: string, integration: string, after?: string) {
+  const client = await authorized(project, integration);
+  if (!client || (after && !uuid.test(after))) return null;
+  const result = await client.GET("/api/v1/projects/{project_id}/gsc/inspection-pages", {
+    params: {path: {project_id: project}, query: {integration_id: integration, ...(after ? {after} : {})}},
+    signal: AbortSignal.timeout(10000),
+  });
+  return result.data ?? null;
+}
+
+export async function inspectUrls(project: string, integration: string, ids: string[], key: string) {
+  const client = await authorized(project, integration);
+  if (!client || !Array.isArray(ids) || !ids.length || ids.length > 100 ||
+      !ids.every(id => typeof id === "string" && uuid.test(id)) || typeof key !== "string" || !uuid.test(key)) return null;
+  const {data, error} = await client.POST("/api/v1/projects/{project_id}/gsc/inspect", {
+    params: {path: {project_id: project}, header: {"Idempotency-Key": key}},
+    body: {schema_version: 1, type: "gsc.inspect", synthetic: false, integration_id: integration, page_ids: ids},
+    signal: AbortSignal.timeout(10000),
+  });
+  if (error && "code" in error && error.code === "GSC_INSPECTION_DISABLED") return "disabled";
+  return data && data.project_id === project && data.type === "gsc.inspect" && !data.synthetic && uuid.test(data.id) ? data.id : null;
+}
+
+export async function inspectionResults(project: string, job: string) {
+  const client = await authorized(project, job);
+  if (!client) return null;
+  const result = await client.GET("/api/v1/projects/{project_id}/gsc/inspections/{job_id}", {
+    params: {path: {project_id: project, job_id: job}}, signal: AbortSignal.timeout(10000),
+  });
+  return result.data?.job_id === job ? result.data.items : null;
+}

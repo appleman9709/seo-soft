@@ -30,11 +30,21 @@ def test_issue_to_task_scope_version_assignment_and_comment_replay(
     with client_for(identity_engine) as client:
         wid, pid, actor = job_project(client)
         try:
+            overview = f"/api/v1/projects/{pid}/overview"
+            fixture = overview + "?source=fixture"
+            empty = client.get(fixture, headers=auth("owner")).json()
+            assert empty["audit"] is None and empty["gsc"] is None
             source = crawl(client, pid, identity_engine, jobs_control, noindex=True)
             audit = start(client, pid, source)
             drain(client, pid, audit, identity_engine, jobs_control)
             report_path = f"/api/v1/projects/{pid}/audits/{audit}"
             before = client.get(report_path, headers=auth("owner")).json()
+            assert client.get(overview, headers=auth("owner")).json()["audit"] is None
+            summary = client.get(fixture, headers=auth("owner")).json()["audit"]
+            assert summary["id"] == str(audit) and summary["source"] == "synthetic"
+            assert summary["coverage"] == before["coverage"]
+            assert summary["open_count"] == before["issues"] > 0
+            assert len(summary["top_issues"]) == min(5, before["issues"])
             issue = client.get(report_path + "/issues", headers=auth("owner")).json()[
                 "items"
             ][0]
@@ -229,6 +239,18 @@ def test_issue_to_task_scope_version_assignment_and_comment_replay(
                 f"/api/v1/projects/{pid}/members/{colleague}", headers=auth("owner")
             )
             assert client.get(task_path, headers=auth("colleague")).status_code == 404
+            assert client.get(fixture, headers=auth("colleague")).status_code == 404
+            assert (
+                client.patch(
+                    task_path,
+                    headers={**auth("owner"), "If-Match": changed.headers["etag"]},
+                    json={"status": "done", "assignee_id": None},
+                ).status_code
+                == 200
+            )
+            updated = client.get(fixture, headers=auth("owner")).json()["audit"]
+            assert updated["open_count"] == before["issues"] - 1
+            assert all(item["id"] != issue["id"] for item in updated["top_issues"])
             assert client.get(report_path, headers=auth("owner")).json() == before
         finally:
             cleanup_artifacts(identity_engine, actor, pid)

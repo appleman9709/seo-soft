@@ -99,6 +99,13 @@ def execute(
             if not provider:
                 if token is None:
                     return
+                if job.type == JobType.GSC_INSPECT:
+                    from seo_optimus_backend.gsc.inspect_worker import (
+                        batch as inspect_batch,
+                    )
+
+                    inspect_batch(repo, job, token, google_oauth)
+                    return
                 if job.type in {JobType.GSC, JobType.GSC_GRANT}:
                     from seo_optimus_backend.gsc.sync import batch as sync_batch
 

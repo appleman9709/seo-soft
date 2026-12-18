@@ -17,6 +17,7 @@ from seo_optimus_backend.config import ConfigurationError
 from seo_optimus_backend.gsc.analytics import google_query
 from seo_optimus_backend.gsc.google_transport import google_post
 from seo_optimus_backend.gsc.grants import VersionedWrapper
+from seo_optimus_backend.gsc.inspect_worker import google_inspect
 from seo_optimus_backend.gsc.inspection import InspectionLimits, InspectionQuota
 from seo_optimus_backend.gsc.kms import AwsKmsWrapper
 from seo_optimus_backend.gsc.oauth import GoogleOAuth
@@ -159,6 +160,7 @@ def google_runtime(
             confirmed_receipt=receipts,
             quota=ImportQuota(settings, limits, client) if limits else None,
             analytics=google_query,
+            inspect_url=google_inspect if inspection else None,
             inspection=InspectionQuota(settings, inspection) if inspection else None,
         )
         context = json.dumps(

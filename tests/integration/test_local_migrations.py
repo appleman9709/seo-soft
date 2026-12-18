@@ -122,7 +122,7 @@ def test_transaction_failure_rolls_back_and_retry_recovers(database: str) -> Non
         command.upgrade(config, "head")
         assert (
             MigrationContext.configure(connection).get_current_revision()
-            == "0013_gsc_daily"
+            == "0015_gsc_inspections"
         )
 
 
@@ -143,7 +143,7 @@ def test_unknown_revision_fails_closed(database: str) -> None:
     with migration_connection(settings, database) as connection:
         assert (
             MigrationContext.configure(connection).get_current_revision()
-            == "0013_gsc_daily"
+            == "0015_gsc_inspections"
         )
 
 
@@ -421,5 +421,34 @@ def test_grant_daily_upgrade_from_property(database: str) -> None:
         assert connection.exec_driver_sql(
             "SELECT relrowsecurity AND relforcerowsecurity FROM pg_class "
             "WHERE relname='gsc_grant_daily'"
+        ).scalar_one()
+        command.check(config)
+
+
+def test_metrics_upgrade_from_grant_daily(database: str) -> None:
+    with migration_connection(LocalServices(ROOT), database) as connection:
+        config = migration_config(ROOT)
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0013_gsc_daily")
+        command.upgrade(config, "head")
+        assert (
+            connection.exec_driver_sql(
+                "SELECT cmd FROM pg_policies WHERE tablename='gsc_grant_daily' "
+                "AND policyname='gsc_metrics_read'"
+            ).scalar_one()
+            == "SELECT"
+        )
+        command.check(config)
+
+
+def test_inspections_upgrade_from_metrics(database: str) -> None:
+    with migration_connection(LocalServices(ROOT), database) as connection:
+        config = migration_config(ROOT)
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0014_gsc_metrics")
+        command.upgrade(config, "head")
+        assert connection.exec_driver_sql(
+            "SELECT relrowsecurity AND relforcerowsecurity FROM pg_class "
+            "WHERE relname='gsc_inspections'"
         ).scalar_one()
         command.check(config)

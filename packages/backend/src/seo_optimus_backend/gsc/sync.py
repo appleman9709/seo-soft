@@ -7,8 +7,11 @@ from datetime import timedelta
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 
+from seo_optimus_backend.crawl.models import Page
 from seo_optimus_backend.crawl.service import valid_lease
+from seo_optimus_backend.crawl.urls import digest, normalize
 from seo_optimus_backend.gsc.analytics import read
 from seo_optimus_backend.gsc.importer import (
     Day,
@@ -31,6 +34,7 @@ from seo_optimus_backend.jobs.service import (
     step,
     wake,
 )
+from seo_optimus_backend.safe_fetch import FetchError
 
 
 def connected(repo: Repository, project: UUID, integration: UUID) -> bool:
@@ -94,8 +98,24 @@ def replace_day[T: (Daily, GrantDaily)](
             )
         )
     }
+    pages = []
     for row in result.rows:
         dimensions = dict(zip(scope.grain.dimensions, row.keys, strict=True))
+        if model is GrantDaily and scope.grain == "page":
+            url = dimensions["page"]
+            try:
+                if normalize(url) == url:
+                    pages.append(
+                        dict(
+                            project_id=job.project_id,
+                            workspace_id=job.workspace_id,
+                            normalized_url=url,
+                            original_url=url,
+                            url_hash=digest(url),
+                        )
+                    )
+            except (FetchError, ValueError):
+                pass  # Retain the metric but never offer an unsafe URL for inspection.
         key = hashlib.sha256(
             json.dumps(dimensions, sort_keys=True, separators=(",", ":")).encode()
         ).hexdigest()
@@ -120,6 +140,13 @@ def replace_day[T: (Daily, GrantDaily)](
         fact.position_weighted_sum = row.weighted_position
         fact.is_final = result.status == "final"
         fact.updated_at = job.heartbeat_at
+    if pages:
+        repo.session.execute(
+            insert(Page).on_conflict_do_nothing(
+                index_elements=["project_id", "url_hash"]
+            ),
+            pages,
+        )
     for stale in existing.values():
         repo.session.delete(stale)
 

@@ -215,8 +215,12 @@ R=viewer and above, E=editor/owner (approver can read and approve; editing only 
 | GET /p/pages | R | search,indexability,language |
 | GET /p/pages/{id}/snapshots | R | crawl observations |
 | POST /p/gsc/sync | O (T10), E план | integration_id,start_date,end_date,grains → job |
+| GET /p/overview | R | source, integration_id, start, end → GSC, аудит, открытые проблемы |
 | GET /p/gsc/metrics | R | integration,period,grain,filters → series,totals,coverage |
-| POST /p/gsc/inspect | E | page_ids → job |
+| GET /p/gsc/reports | R | group_by, периоды, фильтры, cursor → строки и аномалии |
+| GET /p/gsc/inspection-pages | O | integration_id, after → доступные страницы |
+| GET /p/gsc/inspections/{job_id} | R | сохранённые результаты URL Inspection |
+| POST /p/gsc/inspect | O (T11), E план | integration_id, page_ids, critical? → job |
 | POST /p/keywords/import | E | CSV upload ref, market, source → job |
 | POST /p/keywords/research | E | seeds,market,provider,quote_id → job |
 | GET/PATCH /p/keywords[/{id}] | R/E | list or manual intent/target override |
@@ -707,3 +711,147 @@ POST /api/v1/projects/{project_id}/integrations/gsc/recover использует
   безопасен. Redis недоступен → 503 SESSION_UNAVAILABLE.
 - При выключенном режиме обмен и отзыв сессии недоступны. Локальный
   /auth/dev-session не является резервным способом входа.
+
+### T11 — сравнение дневных показателей, 17.12.2026
+
+GET /api/v1/projects/{project_id}/gsc/metrics (READ) читает только сохранённые
+факты одного подключения. GET /api/v1/projects/{project_id}/gsc/fixture/metrics
+(только dev, ADMIN) читает только симулятор. Без запросов к провайдеру.
+Нет сохранённых фактов подключения в данном проекте и источнике → 404;
+отсутствие наблюдения за конкретный день в известной интеграции → missing.
+
+Обязательные параметры: integration_id, grain, start, end (включительно,
+1–93 дня). search_type=web. По умолчанию берётся непосредственно предшествующий
+период той же длины. Можно передать обе границы compare_start и compare_end.
+Точное совпадение фильтров page, query, country, device применяется к обоим
+периодам. Разрешены только измерения выбранного grain, country — три строчные
+латинские буквы, device — DESKTOP/MOBILE/TABLET. Неверные параметры → 422.
+
+В ответе source, integration_id, grain, search_type, filters, start/end,
+series, totals, coverage, previous и delta (текущий минус предыдущий).
+Первый срез агрегирует измерения в одну строку на дату, а не возвращает
+отдельные URL и запросы: для них есть маршрут reports ниже. Источники
+google_search_console и fixture не объединяются. Дневной status: final,
+provisional либо missing. coverage содержит latest_final_date в пределах
+периода, missing_dates, partial_dates и limitations. saved_snapshot означает
+последний сохранённый срез, не подтверждение свежести синхронизации.
+Для разрезов, кроме total, top_rows_only напоминает об ограничении выдачи.
+
+CTR — доля, позиция — сумма взвешенных позиций / сумма показов. При нулевых
+показах обе метрики null. Неизвестная позиция при ненулевых показах делает
+неизвестной итоговую позицию, но не CTR. Если есть пропуск или предварительная
+дата, все итоги этого периода null. Дельта доступна только при наличии обоих
+значений. Предварительные значения остаются видны в дневных строках.
+
+### T11 — отчёты по запросам и страницам, 17.12.2026
+
+GET /api/v1/projects/{project_id}/gsc/reports (READ) и отдельный
+GET /api/v1/projects/{project_id}/gsc/fixture/reports (dev/ADMIN).
+Параметры диапазона, integration_id, search_type, grain и фильтры — как в
+metrics. Обязательный group_by=query или page должен входить в измерения
+grain. Для query_page и query_page_country_device можно группировать по
+любому из двух полей. Для total детализация недоступна. Например:
+
+```text
+GET /api/v1/projects/{project_id}/gsc/reports?integration_id={uuid}&grain=query_page&group_by=page&query=example&start=2026-12-01&end=2026-12-07&limit=25
+```
+
+items содержит объединение ключей обоих периодов. У строки есть label,
+current, previous и delta. observed — показатели за фактически полученные
+дни, включая предварительные. observed_days и provisional_days показывают
+покрытие. status=missing — нет строки и все значения null; incomplete —
+не все дни представлены либо есть предварительные; final — все дни
+представлены и финальны. delta считается только для двух final, по каждому
+доступному показателю. CTR в долях, позиция взвешенная. Ограничение
+top_rows_only остаётся даже для final: отсутствие строки не означает ноль.
+
+Сортировка: наблюдаемые клики текущего периода по убыванию, затем
+минимальный dimension_key по возрастанию; строки только прошлого периода
+идут после нулевых кликов. limit=50 по умолчанию, 1–200. Передавать
+next_cursor как cursor при неизменных проекте, источнике, интеграции,
+группировке, фильтрах и датах. Разрешено менять limit. Ошибка привязки
+или неподдерживаемый фильтр → 422. После переимпорта начинать с первой
+страницы: между запросами неизменяемый снимок не фиксируется.
+
+### T11 — сигналы изменений GSC, 17.12.2026
+
+Ответ metrics и каждая строка reports (включая fixture) содержат anomalies:
+rule_version, status, min_impressions, skipped и signals. Изменений параметров
+запросов, прав и области данных нет. Анализ выполняется по тем же агрегатам
+двух периодов, отдельно для каждой группы, до отображения. Нет обращения
+к провайдеру, новой таблицы или фоновой задачи.
+
+Правила приложения gsc-change-v1 — эвристика, не статистическая значимость,
+не рекомендация Google и не вывод о причинах. Порядок проверок:
+
+1. incomplete — хотя бы один день отсутствует или предварительный;
+   invalid_order — предыдущий период не завершился до начала текущего;
+   low_volume — в предыдущем периоде меньше 100 показов. При этих статусах
+   signals пуст, все четыре метрики в skipped. Это не отрицательный результат.
+2. evaluated — хотя бы одна метрика проверена. Изменение считается как
+   текущее значение минус предыдущее. Порог включительно по модулю:
+   клики — максимум из 10 и 30% прошлых кликов, показы — максимум из 100
+   и 30% прошлых показов (округление вверх до целого). При нуле прошлых
+   кликов относительная проверка кликов пропускается. Фактическое падение
+   до нуля учитывается в счётчиках, если данные финальные.
+3. CTR и позиция проверяются при ≥100 показов в каждом периоде и наличии
+   обоих значений. Порог CTR 0,02 (2 п. п.), позиции — 3. Снижение номера
+   позиции означает улучшение. Недоступные проверки перечислены в skipped.
+
+Каждый сигнал содержит metric, previous, current, change, threshold и impact
+(improved/declined). Единицы совпадают со значениями в metrics, CTR — доля.
+Даты, фильтры, источник, ограничения и идентификатор подключения берутся из
+родительского ответа. Пустой signals при evaluated означает отсутствие
+срабатываний только среди проверенных показателей. Порядок и курсоры
+reports не меняются; сигналы возвращаются для строк текущей страницы.
+
+### T11 — выборочная проверка индексации, 17.12.2026
+
+База /api/v1/projects/{project_id}/gsc. Для запуска и выбора страниц
+нужен ADMIN (владелец): как и при импорте, плановая роль E не имеет
+доступа к OAuth grant. Чтение сохранённых результатов — READ.
+
+- GET /inspection-pages?integration_id={uuid}&after={uuid} — items с
+  page_id и url, next_cursor или null. Необязательный after исключающий.
+  До 50 кандидатов за запрос, после проверки URL возможна неполная или
+  пустая страница с продолжением.
+- POST /inspect с Idempotency-Key, телом {integration_id, page_ids,
+  critical?}. От 1 до 100 различных UUID; critical — подмножество page_ids,
+  обрабатывается первым. Нельзя подставлять URL или property. Ответ 202,
+  Location и задание gsc.inspect. 503 GSC_INSPECTION_DISABLED при отсутствии
+  транспорта или настроенных квот. Общие Jobs create/retry не запускают
+  эту операцию.
+- GET /inspections/{job_id} — до 100 сохранённых результатов задания.
+  observed — вердикт PASS, FAIL или NEUTRAL; unknown — нет однозначного
+  вердикта; deferred — квота исчерпана; already_reserved — повторная бронь;
+  error — ошибка с кодом. Необработанные URL не получают вымышленных строк;
+  сверять progress и status задания. Поля могут быть null. Ответ 429 Google
+  останавливает задание с partial / GSC_RATE_LIMITED без повтора.
+  Это чтение состояния индекса, не запрос индексации и не живая проверка URL.
+
+Источники: [Google URL Inspection](https://developers.google.com/webmaster-tools/v1/urlInspection.index/inspect),
+[поля результата](https://developers.google.com/webmaster-tools/v1/urlInspection.index/UrlInspectionResult).
+
+### T11 — обзор проекта, 17.12.2026
+
+GET /api/v1/projects/{project_id}/overview (READ). Параметры source
+(google_search_console по умолчанию, fixture только при dev-auth),
+integration_id, start и end необязательны. Обе даты передаются вместе,
+1–93 дня включительно. Ошибка периода → 422, недоступное подключение
+или запрещённый источник → 404. Нет обращения к внешним провайдерам.
+
+- sites — до 50 подключений с доступными итогами total для Web, даты первой
+  и последней записи. Выбранное подключение идёт первым. По умолчанию
+  выбирается самое свежее по дате наблюдения, при совпадении — по UUID.
+- gsc — Comparison из metrics для одного подключения. По умолчанию до 28 дней
+  до последней записи включительно, не раньше первой записи; предыдущий период
+  той же длины. Явные даты не обрезаются. Без сохранённых итогов gsc=null,
+  данные query и page не подставляются. Пропуски и предварительные дни
+  исключают выдачу итогов периода, нулевые наблюдения остаются нулевыми.
+- audit — самый новый по created_at и UUID отчёт со статусом succeeded
+  или partial для соответствующего источника обхода. Покрытие обхода
+  относится именно к этому аудиту. При отсутствии отчёта audit=null.
+  open_count — число групп проблем без задачи со статусом done, не число URL.
+  До завершения группировки open_count=null. top_issues — до пяти таких групп
+  по приоритету, убыванию score и UUID. Завершённая задача не меняет факт
+  обнаружения проблемы и не подтверждает устранение без повторной проверки.

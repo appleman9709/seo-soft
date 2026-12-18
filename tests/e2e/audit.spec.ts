@@ -48,7 +48,14 @@ test("synthetic audit report, evidence and CSV are scoped and accessible", async
     await expect(page.getByRole("link", { name: "Open report" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Resume audit" })).toBeVisible();
     await page.setViewportSize({ width: 375, height: 900 });
-    await page.goto(`/projects/${project}/audit?lang=en&audit=${audit}`);
+    await page.goto(`/projects/${project}/overview?lang=en`);
+    const overview = page.getByRole("region", {name:"Latest audit"});
+    await expect(overview.getByText(/Partial coverage/)).toBeVisible();
+    await expect(page.getByRole("heading", {name:/Open issues · [1-9]/})).toBeVisible();
+    await expect(page.getByText(/No saved property totals/)).toBeVisible();
+    expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+    await overview.getByRole("link", {name:"Open report"}).click();
+    await expect(page).toHaveURL(new RegExp("audit=" + audit));
     await expect(page.getByRole("heading", { name: "Audit", exact: true })).toBeVisible();
     await expect(page.getByText("Synthetic fixture data")).toBeVisible();
     await expect(page.getByText(/Report is incomplete/)).toBeVisible();

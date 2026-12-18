@@ -86,6 +86,7 @@ export async function GscFixture({ project, lang, failed }: {project:string; lan
       <button>{ru ? "Сохранить ресурс" : "Save property"}</button>
     </form> : null}
     {data?.property_id ? <p>{data.property_id}</p> : null}
+    {data?.property_id && id && <a href={`/projects/${project}/overview?lang=${lang}&source=fixture&integration=${id}`}>{ru ? "Сравнить периоды" : "Compare periods"}</a>}
     {data?.property_id ? <form action={syncDay}>
       <input type="hidden" name="key" value={crypto.randomUUID()} />
       <label>{ru ? "Дата тестового импорта" : "Sample import date"}

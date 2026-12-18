@@ -7,14 +7,16 @@ from datetime import timedelta
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import Field
 from sqlalchemy import select
 
 from seo_optimus_api.identity import Match, Repo
 from seo_optimus_api.jobs import Key, accepted
 from seo_optimus_backend.gsc.importer import SyncInput
+from seo_optimus_backend.gsc.metrics import Comparison, MetricsQuery, metrics
 from seo_optimus_backend.gsc.models import FixtureConnection
+from seo_optimus_backend.gsc.reports import ReportPage, ReportQuery, report
 from seo_optimus_backend.identity.repository import AccessError
 from seo_optimus_backend.identity.schemas import Permission, Wire
 from seo_optimus_backend.jobs.schemas import JobOut
@@ -189,3 +191,17 @@ def sync(
 ) -> JobOut:
     repo.project(project_id, Permission.ADMIN)
     return accepted(response, submit(repo, project_id, data, idempotency_key), repo)
+
+
+@router.get("/metrics", operation_id="getFixtureGscMetrics")
+def daily_metrics(
+    project_id: UUID, params: Annotated[MetricsQuery, Query()], repo: Repo
+) -> Comparison:
+    return metrics(repo, project_id, params, fixture=True)
+
+
+@router.get("/reports", operation_id="getFixtureGscReport")
+def dimension_report(
+    project_id: UUID, params: Annotated[ReportQuery, Query()], repo: Repo
+) -> ReportPage:
+    return report(repo, project_id, params, fixture=True)

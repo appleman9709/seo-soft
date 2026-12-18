@@ -21,6 +21,7 @@ from seo_optimus_api.gsc import router as gsc_router
 from seo_optimus_api.identity import router
 from seo_optimus_api.jobs import router as jobs_router
 from seo_optimus_api.limits import BodyLimit
+from seo_optimus_api.overview import router as overview_router
 from seo_optimus_api.tasks import router as tasks_router
 from seo_optimus_api.usage import router as usage_router
 from seo_optimus_backend import APPLICATION_NAME
@@ -84,6 +85,7 @@ def create_app(
     application.include_router(gsc_router)
     application.include_router(jobs_router)
     application.include_router(tasks_router)
+    application.include_router(overview_router)
     application.include_router(crawl_router)
     application.include_router(enrichment_router)
     application.include_router(audit_router)

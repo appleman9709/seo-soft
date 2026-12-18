@@ -3,10 +3,10 @@
 import asyncio
 import hashlib
 import secrets
-from typing import Literal, cast
+from typing import Annotated, Literal, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import Field, SecretStr
 from sqlalchemy import select
@@ -14,15 +14,27 @@ from sqlalchemy import select
 from seo_optimus_api.identity import Credentials, Repo
 from seo_optimus_api.jobs import Key, accepted
 from seo_optimus_backend.config import ConfigurationError
+from seo_optimus_backend.crawl.models import Page
 from seo_optimus_backend.gsc import registry
+from seo_optimus_backend.gsc.analytics import selected
 from seo_optimus_backend.gsc.importer import GrantSyncInput
-from seo_optimus_backend.gsc.models import GoogleGrant
+from seo_optimus_backend.gsc.inspect_worker import candidates, eligible
+from seo_optimus_backend.gsc.inspection_schemas import (
+    Candidate,
+    Candidates,
+    InspectInput,
+    InspectionResults,
+    InspectionView,
+)
+from seo_optimus_backend.gsc.metrics import Comparison, MetricsQuery, metrics
+from seo_optimus_backend.gsc.models import GoogleGrant, Inspection
 from seo_optimus_backend.gsc.oauth import GoogleOAuth
 from seo_optimus_backend.gsc.properties import properties
+from seo_optimus_backend.gsc.reports import ReportPage, ReportQuery, report
 from seo_optimus_backend.identity.repository import AccessError
 from seo_optimus_backend.identity.schemas import Permission, Problem, Wire
-from seo_optimus_backend.jobs.schemas import JobOut
-from seo_optimus_backend.jobs.service import submit
+from seo_optimus_backend.jobs.schemas import JobOut, JobType
+from seo_optimus_backend.jobs.service import get_job, submit
 
 router = APIRouter(prefix="/api/v1", responses={503: {"model": Problem}})
 COOKIE = "__Host-gsc-session"
@@ -287,3 +299,98 @@ def require_ready_worker(request: Request) -> None:
             runtime.check()
         except ConfigurationError:
             raise AccessError("GSC_WORKER_NOT_READY", 503) from None
+
+
+@router.get("/projects/{project_id}/gsc/metrics", operation_id="getGscMetrics")
+def daily_metrics(
+    project_id: UUID, params: Annotated[MetricsQuery, Query()], repo: Repo
+) -> Comparison:
+    return metrics(repo, project_id, params, fixture=False)
+
+
+@router.get("/projects/{project_id}/gsc/reports", operation_id="getGscReport")
+def dimension_report(
+    project_id: UUID, params: Annotated[ReportQuery, Query()], repo: Repo
+) -> ReportPage:
+    return report(repo, project_id, params, fixture=False)
+
+
+@router.get(
+    "/projects/{project_id}/gsc/inspection-pages", operation_id="listInspectionPages"
+)
+def inspection_pages(
+    project_id: UUID, integration_id: UUID, repo: Repo, after: UUID | None = None
+) -> Candidates:
+    site = selected(repo, project_id, integration_id)
+    statement = candidates(project_id, integration_id)
+    if after:
+        statement = statement.where(Page.id > after)
+    pages = repo.session.scalars(statement.order_by(Page.id).limit(51)).all()
+    return Candidates(
+        items=[
+            Candidate(page_id=p.id, url=p.normalized_url)
+            for p in pages[:50]
+            if eligible(site, p.normalized_url)
+        ],
+        next_cursor=pages[49].id if len(pages) > 50 else None,
+    )
+
+
+@router.post(
+    "/projects/{project_id}/gsc/inspect",
+    operation_id="inspectGoogleUrls",
+    status_code=202,
+)
+def inspect_urls(
+    project_id: UUID,
+    data: InspectInput,
+    request: Request,
+    response: Response,
+    repo: Repo,
+    idempotency_key: Key,
+) -> JobOut:
+    repo.project(project_id, Permission.ADMIN)
+    adapter = flow(request)
+    if not adapter.inspection or not adapter.inspect_url or not adapter.sites:
+        raise AccessError("GSC_INSPECTION_DISABLED", 503)
+    require_ready_worker(request)
+    return accepted(response, submit(repo, project_id, data, idempotency_key), repo)
+
+
+@router.get(
+    "/projects/{project_id}/gsc/inspections/{job_id}",
+    operation_id="getInspectionResults",
+)
+def inspection_results(project_id: UUID, job_id: UUID, repo: Repo) -> InspectionResults:
+    job = get_job(repo, project_id, job_id)
+    if job.type != JobType.GSC_INSPECT:
+        raise AccessError()
+    rows = repo.session.scalars(
+        select(Inspection)
+        .where(
+            Inspection.project_id == project_id,
+            Inspection.job_id == job_id,
+        )
+        .order_by(Inspection.created_at, Inspection.id)
+        .limit(100)
+    )
+    return InspectionResults(
+        job_id=job_id,
+        items=[
+            InspectionView.model_validate(
+                {
+                    "page_id": row.page_id,
+                    "url": row.result["url"],
+                    "status": row.status,
+                    "inspected_at": row.inspected_at,
+                    "verdict": row.verdict,
+                    "coverage_state": row.coverage_state,
+                    "google_canonical": row.google_canonical,
+                    "user_canonical": row.user_canonical,
+                    "last_crawl_time": row.result.get("last_crawl_time"),
+                    "error_code": row.result.get("error_code"),
+                }
+            )
+            for row in rows
+        ],
+    )

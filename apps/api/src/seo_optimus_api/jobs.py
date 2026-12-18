@@ -11,6 +11,7 @@ from seo_optimus_api.identity import Cursor, Limit, Match, Repo
 from seo_optimus_backend.audit.schemas import AuditInput
 from seo_optimus_backend.enrichment.schemas import EnrichInput
 from seo_optimus_backend.gsc.importer import GrantSyncInput, SyncInput
+from seo_optimus_backend.gsc.inspection_schemas import InspectInput
 from seo_optimus_backend.identity.repository import AccessError
 from seo_optimus_backend.identity.schemas import Page, Permission, Problem
 from seo_optimus_backend.jobs.models import Job, JobEvent, Schedule
@@ -58,7 +59,7 @@ def create_job(
     idempotency_key: Key,
     request: Request,
 ) -> JobOut:
-    if isinstance(data, GrantSyncInput):
+    if isinstance(data, (GrantSyncInput, InspectInput)):
         raise AccessError("GSC_ROUTE_REQUIRED", 409)
     if isinstance(data, SyncInput):
         raise AccessError("GSC_FIXTURE_ROUTE_REQUIRED", 409)
@@ -129,7 +130,7 @@ def retry_job(
     original = get_job(repo, project_id, job_id)
     if original.type == JobType.CRAWL:
         raise AccessError("CRAWL_RESUME_REQUIRED", 409)
-    if original.type == JobType.GSC_GRANT:
+    if original.type in {JobType.GSC_GRANT, JobType.GSC_INSPECT}:
         raise AccessError("GSC_ROUTE_REQUIRED", 409)
     if original.type == JobType.GSC:
         raise AccessError("GSC_FIXTURE_ROUTE_REQUIRED", 409)

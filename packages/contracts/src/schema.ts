@@ -610,6 +610,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/gsc/fixture/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daily Metrics */
+        get: operations["getFixtureGscMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/gsc/fixture/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dimension Report */
+        get: operations["getFixtureGscReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/gsc/fixture/sync": {
         parameters: {
             query?: never;
@@ -621,6 +655,91 @@ export interface paths {
         put?: never;
         /** Sync */
         post: operations["syncFixtureGsc"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/gsc/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inspect Urls */
+        post: operations["inspectGoogleUrls"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/gsc/inspection-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspection Pages */
+        get: operations["listInspectionPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/gsc/inspections/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspection Results */
+        get: operations["getInspectionResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/gsc/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daily Metrics */
+        get: operations["getGscMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/gsc/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dimension Report */
+        get: operations["getGscReport"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -970,6 +1089,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Project Overview */
+        get: operations["getProjectOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/providers": {
         parameters: {
             query?: never;
@@ -1272,6 +1408,50 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Anomaly */
+        Anomaly: {
+            /** Change */
+            change: number;
+            /** Current */
+            current: number;
+            /**
+             * Impact
+             * @enum {string}
+             */
+            impact: "improved" | "declined";
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "clicks" | "impressions" | "ctr" | "position";
+            /** Previous */
+            previous: number;
+            /** Threshold */
+            threshold: number;
+        };
+        /** AnomalyCheck */
+        AnomalyCheck: {
+            /**
+             * Min Impressions
+             * @default 100
+             */
+            min_impressions: number;
+            /**
+             * Rule Version
+             * @default gsc-change-v1
+             * @constant
+             */
+            rule_version: "gsc-change-v1";
+            /** Signals */
+            signals: components["schemas"]["Anomaly"][];
+            /** Skipped */
+            skipped: ("clicks" | "impressions" | "ctr" | "position")[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "incomplete" | "invalid_order" | "low_volume" | "evaluated";
+        };
         /** AuditInput */
         AuditInput: {
             /**
@@ -1300,7 +1480,7 @@ export interface components {
         };
         /** AuditOut */
         AuditOut: {
-            coverage: components["schemas"]["Coverage"];
+            coverage: components["schemas"]["seo_optimus_backend__audit__schemas__Coverage"];
             /**
              * Crawl Run Id
              * Format: uuid
@@ -1380,6 +1560,23 @@ export interface components {
             state: string;
             /** Verifier */
             verifier: string;
+        };
+        /** Candidate */
+        Candidate: {
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /** Url */
+            url: string;
+        };
+        /** Candidates */
+        Candidates: {
+            /** Items */
+            items: components["schemas"]["Candidate"][];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /** CapabilityOut */
         CapabilityOut: {
@@ -1470,6 +1667,46 @@ export interface components {
              */
             task_id: string;
         };
+        /** Comparison */
+        Comparison: {
+            anomalies: components["schemas"]["AnomalyCheck"];
+            coverage: components["schemas"]["seo_optimus_backend__gsc__metrics__Coverage"];
+            delta: components["schemas"]["Values"];
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Filters */
+            filters: {
+                [key: string]: string;
+            };
+            grain: components["schemas"]["Grain"];
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            previous: components["schemas"]["Period"];
+            /**
+             * Search Type
+             * @constant
+             */
+            search_type: "web";
+            /** Series */
+            series: components["schemas"]["Point"][];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "google_search_console" | "fixture";
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            totals: components["schemas"]["Values"];
+        };
         /** ComparisonItem */
         ComparisonItem: {
             after: components["schemas"]["Result"] | null;
@@ -1536,39 +1773,6 @@ export interface components {
             /** Reserved Usd */
             reserved_usd: string;
             state: components["schemas"]["ReservationState"];
-        };
-        /** Coverage */
-        Coverage: {
-            /** Complete */
-            complete: boolean;
-            /** Evaluated */
-            evaluated: number;
-            /** Expected */
-            expected: number;
-            /** Failed */
-            failed: number;
-            /** Not Applicable */
-            not_applicable: number;
-            /** Passed */
-            passed: number;
-            /** Processed */
-            processed: number;
-            /** Ratio */
-            ratio: number | null;
-            /** Reasons */
-            reasons: string[];
-            /**
-             * Scope
-             * @default discovered_urls
-             * @constant
-             */
-            scope: "discovered_urls";
-            /** Source Complete */
-            source_complete: boolean;
-            /** Subjects */
-            subjects: number;
-            /** Unknown */
-            unknown: number;
         };
         /** CrawlInput */
         CrawlInput: {
@@ -2061,6 +2265,77 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** InspectInput */
+        InspectInput: {
+            /** Critical */
+            critical?: string[];
+            /** Deadline At */
+            deadline_at?: null;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /** Page Ids */
+            page_ids: string[];
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /**
+             * Synthetic
+             * @default false
+             * @constant
+             */
+            synthetic: false;
+            /**
+             * Type
+             * @default gsc.inspect
+             * @constant
+             */
+            type: "gsc.inspect";
+        };
+        /** InspectionResults */
+        InspectionResults: {
+            /** Items */
+            items: components["schemas"]["InspectionView"][];
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+        };
+        /** InspectionView */
+        InspectionView: {
+            /** Coverage State */
+            coverage_state: string | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Google Canonical */
+            google_canonical: string | null;
+            /** Inspected At */
+            inspected_at: string | null;
+            /** Last Crawl Time */
+            last_crawl_time: string | null;
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "observed" | "unknown" | "deferred" | "already_reserved" | "error";
+            /** Url */
+            url: string;
+            /** User Canonical */
+            user_canonical: string | null;
+            /** Verdict */
+            verdict: string | null;
+        };
         /** IssueOut */
         IssueOut: {
             /** Affected Count */
@@ -2184,12 +2459,42 @@ export interface components {
          * JobType
          * @enum {string}
          */
-        JobType: "system.checkpoint" | "provider.fixture" | "crawl.html" | "crawl.enrich" | "audit.rules" | "gsc.fixture.sync" | "gsc.sync" | "audit.flow";
+        JobType: "system.checkpoint" | "provider.fixture" | "crawl.html" | "crawl.enrich" | "audit.rules" | "gsc.fixture.sync" | "gsc.sync" | "gsc.inspect" | "audit.flow";
         /**
          * Kind
          * @enum {string}
          */
         Kind: "robots" | "sitemap" | "page";
+        /** LatestAudit */
+        LatestAudit: {
+            /** Blocked */
+            blocked: number;
+            coverage: components["schemas"]["seo_optimus_backend__audit__schemas__Coverage"];
+            /** Crawl Coverage */
+            crawl_coverage: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Discovered */
+            discovered: number;
+            /** Fetched */
+            fetched: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Mode */
+            mode: string;
+            /** Open Count */
+            open_count: number | null;
+            source: components["schemas"]["Source"];
+            status: components["schemas"]["JobStatus"];
+            /** Top Issues */
+            top_issues: components["schemas"]["OpenIssue"][];
+        };
         /** LedgerOut */
         LedgerOut: {
             /** Actual Usd */
@@ -2398,6 +2703,38 @@ export interface components {
             /** Threshold */
             threshold: number;
         };
+        /** OpenIssue */
+        OpenIssue: {
+            /** Affected Count */
+            affected_count: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Priority */
+            priority: string;
+            /** Rule Id */
+            rule_id: string;
+            task_status: components["schemas"]["Status"] | null;
+        };
+        /** Overview */
+        Overview: {
+            audit: components["schemas"]["LatestAudit"] | null;
+            gsc: components["schemas"]["Comparison"] | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Sites */
+            sites: components["schemas"]["SavedSite"][];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "fixture" | "google_search_console";
+        };
         /** Page[AuditOut] */
         Page_AuditOut_: {
             /** Items */
@@ -2524,11 +2861,49 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** Period */
+        Period: {
+            coverage: components["schemas"]["seo_optimus_backend__gsc__metrics__Coverage"];
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Series */
+            series: components["schemas"]["Point"][];
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            totals: components["schemas"]["Values"];
+        };
         /**
          * Permission
          * @enum {string}
          */
         Permission: "read" | "edit" | "approve" | "admin";
+        /** Point */
+        Point: {
+            /** Clicks */
+            clicks?: number | null;
+            /** Ctr */
+            ctr?: number | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Impressions */
+            impressions?: number | null;
+            /** Position */
+            position?: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "final" | "provisional" | "missing";
+        };
         /**
          * Priority
          * @enum {string}
@@ -2783,6 +3158,82 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** ReportItem */
+        ReportItem: {
+            anomalies: components["schemas"]["AnomalyCheck"];
+            current: components["schemas"]["ReportPeriod"];
+            delta: components["schemas"]["Values"];
+            /** Label */
+            label: string;
+            previous: components["schemas"]["ReportPeriod"];
+        };
+        /** ReportPage */
+        ReportPage: {
+            /**
+             * Compare End
+             * Format: date
+             */
+            compare_end: string;
+            /**
+             * Compare Start
+             * Format: date
+             */
+            compare_start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Filters */
+            filters: {
+                [key: string]: string;
+            };
+            grain: components["schemas"]["Grain"];
+            /**
+             * Group By
+             * @enum {string}
+             */
+            group_by: "query" | "page";
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /** Items */
+            items: components["schemas"]["ReportItem"][];
+            /** Limitations */
+            limitations: string[];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /**
+             * Search Type
+             * @constant
+             */
+            search_type: "web";
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "fixture" | "google_search_console";
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+        };
+        /** ReportPeriod */
+        ReportPeriod: {
+            observed: components["schemas"]["Values"];
+            /** Observed Days */
+            observed_days: number;
+            /** Provisional Days */
+            provisional_days: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "missing" | "incomplete" | "final";
+        };
         /**
          * ReservationState
          * @enum {string}
@@ -2824,6 +3275,24 @@ export interface components {
             severity: components["schemas"]["Severity"];
             /** Version */
             version: string;
+        };
+        /** SavedSite */
+        SavedSite: {
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
         };
         /**
          * Scenario
@@ -2884,6 +3353,39 @@ export interface components {
             /** Property Id */
             property_id: string;
         };
+        /** Coverage */
+        seo_optimus_backend__audit__schemas__Coverage: {
+            /** Complete */
+            complete: boolean;
+            /** Evaluated */
+            evaluated: number;
+            /** Expected */
+            expected: number;
+            /** Failed */
+            failed: number;
+            /** Not Applicable */
+            not_applicable: number;
+            /** Passed */
+            passed: number;
+            /** Processed */
+            processed: number;
+            /** Ratio */
+            ratio: number | null;
+            /** Reasons */
+            reasons: string[];
+            /**
+             * Scope
+             * @default discovered_urls
+             * @constant
+             */
+            scope: "discovered_urls";
+            /** Source Complete */
+            source_complete: boolean;
+            /** Subjects */
+            subjects: number;
+            /** Unknown */
+            unknown: number;
+        };
         /** Limits */
         seo_optimus_backend__crawl__schemas__Limits: {
             /**
@@ -2940,6 +3442,17 @@ export interface components {
          * @enum {string}
          */
         seo_optimus_backend__enrichment__schemas__State: "queued" | "prepared" | "sending" | "succeeded" | "partial" | "failed" | "deferred";
+        /** Coverage */
+        seo_optimus_backend__gsc__metrics__Coverage: {
+            /** Latest Final Date */
+            latest_final_date: string | null;
+            /** Limitations */
+            limitations: string[];
+            /** Missing Dates */
+            missing_dates: string[];
+            /** Partial Dates */
+            partial_dates: string[];
+        };
         /** SessionOut */
         SessionOut: {
             /** Expires In */
@@ -3148,6 +3661,17 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** Values */
+        Values: {
+            /** Clicks */
+            clicks?: number | null;
+            /** Ctr */
+            ctr?: number | null;
+            /** Impressions */
+            impressions?: number | null;
+            /** Position */
+            position?: number | null;
         };
         /** WorkspaceInput */
         WorkspaceInput: {
@@ -8590,6 +9114,203 @@ export interface operations {
             };
         };
     };
+    getFixtureGscMetrics: {
+        parameters: {
+            query: {
+                compare_end?: string | null;
+                compare_start?: string | null;
+                country?: string | null;
+                device?: ("DESKTOP" | "MOBILE" | "TABLET") | null;
+                end: string;
+                grain: components["schemas"]["Grain"];
+                integration_id: string;
+                page?: string | null;
+                query?: string | null;
+                search_type?: "web";
+                start: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comparison"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Timeout */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description URI Too Long */
+            414: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getFixtureGscReport: {
+        parameters: {
+            query: {
+                compare_end?: string | null;
+                compare_start?: string | null;
+                country?: string | null;
+                cursor?: string | null;
+                device?: ("DESKTOP" | "MOBILE" | "TABLET") | null;
+                end: string;
+                grain: components["schemas"]["Grain"];
+                group_by: "query" | "page";
+                integration_id: string;
+                limit?: number;
+                page?: string | null;
+                query?: string | null;
+                search_type?: "web";
+                start: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Timeout */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description URI Too Long */
+            414: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     syncFixtureGsc: {
         parameters: {
             query?: never;
@@ -8672,6 +9393,513 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    inspectGoogleUrls: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InspectInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Timeout */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description URI Too Long */
+            414: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listInspectionPages: {
+        parameters: {
+            query: {
+                after?: string | null;
+                integration_id: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Candidates"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Timeout */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description URI Too Long */
+            414: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getInspectionResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectionResults"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Timeout */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description URI Too Long */
+            414: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getGscMetrics: {
+        parameters: {
+            query: {
+                compare_end?: string | null;
+                compare_start?: string | null;
+                country?: string | null;
+                device?: ("DESKTOP" | "MOBILE" | "TABLET") | null;
+                end: string;
+                grain: components["schemas"]["Grain"];
+                integration_id: string;
+                page?: string | null;
+                query?: string | null;
+                search_type?: "web";
+                start: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comparison"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Timeout */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description URI Too Long */
+            414: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getGscReport: {
+        parameters: {
+            query: {
+                compare_end?: string | null;
+                compare_start?: string | null;
+                country?: string | null;
+                cursor?: string | null;
+                device?: ("DESKTOP" | "MOBILE" | "TABLET") | null;
+                end: string;
+                grain: components["schemas"]["Grain"];
+                group_by: "query" | "page";
+                integration_id: string;
+                limit?: number;
+                page?: string | null;
+                query?: string | null;
+                search_type?: "web";
+                start: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Timeout */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description URI Too Long */
+            414: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9627,7 +10855,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CheckpointInput"] | components["schemas"]["ProviderJobInput"] | components["schemas"]["CrawlInput"] | components["schemas"]["EnrichInput"] | components["schemas"]["AuditInput"] | components["schemas"]["FlowInput"] | components["schemas"]["SyncInput"] | components["schemas"]["GrantSyncInput"];
+                "application/json": components["schemas"]["CheckpointInput"] | components["schemas"]["ProviderJobInput"] | components["schemas"]["CrawlInput"] | components["schemas"]["EnrichInput"] | components["schemas"]["AuditInput"] | components["schemas"]["FlowInput"] | components["schemas"]["SyncInput"] | components["schemas"]["GrantSyncInput"] | components["schemas"]["InspectInput"];
             };
         };
         responses: {
@@ -11484,6 +12712,96 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getProjectOverview: {
+        parameters: {
+            query?: {
+                end?: string | null;
+                integration_id?: string | null;
+                source?: "fixture" | "google_search_console";
+                start?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Timeout */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description URI Too Long */
+            414: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

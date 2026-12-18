@@ -55,6 +55,7 @@ class GoogleOAuth:
         wrapper: KeyWrapper | None = None,
         quota: ImportQuota | None = None,
         inspection: "InspectionQuota | None" = None,
+        inspect_url: Callable[[SecretStr, str, str], object] | None = None,
         analytics: Callable[[SecretStr, str, dict[str, object]], object] | None = None,
         sites: Callable[[SecretStr], object] | None = None,
         confirmed_receipt: ReceiptSource | None = None,
@@ -82,6 +83,7 @@ class GoogleOAuth:
         )
         self.quota = quota
         self.inspection = inspection
+        self.inspect_url = inspect_url
         self.analytics = analytics
         self.sites = sites
         self.confirmed_receipt = confirmed_receipt

@@ -1,5 +1,6 @@
 "use client";
 
+import { InspectionPicker } from "./google-inspection";
 import { useRef, useState, useTransition } from "react";
 import type { components } from "@seo-optimus/contracts/schema";
 import { importSearchDay, loadProperties, selectProperty } from "../lib/google-properties";
@@ -49,12 +50,14 @@ export function GoogleProperty({project, row, ru}: {
   }
 
   if (saved) return <><p>{ru ? "Выбранный сайт" : "Selected property"}: <code>{saved}</code></p>
+    <a href={`/projects/${project}/overview?lang=${ru ? "ru" : "en"}&source=google&integration=${row.id}`}>{ru ? "Сравнить периоды" : "Compare periods"}</a>
     <form action={sync}>
       <label>{ru ? "Дата Search Analytics" : "Search Analytics date"}
         <input type="date" name="day" required disabled={busy} />
       </label>
       <button disabled={busy}>{busy ? "…" : ru ? "Импортировать за день" : "Import day"}</button>
     </form>
+    <InspectionPicker project={project} integration={row.id} ru={ru} />
     {quotaMissing && <p role="alert">{ru ? "Импорт отключён: лимиты запросов Google не настроены." : "Import is disabled: Google request limits are not configured."}</p>}
     {failed && <p role="alert">{ru ? "Запуск не подтверждён. Проверьте задания и доступ к сайту." : "Import not confirmed. Check jobs and site access."}</p>}
   </>;
