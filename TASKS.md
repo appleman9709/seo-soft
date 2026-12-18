@@ -1,6 +1,6 @@
 # Backlog разработки SEO Optimus AI
 
-Версия 1.1 | Обновление 18.12.2026: T00–T10 DONE, T11 IN_PROGRESS, T12–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
+Версия 1.1 | Обновление 18.12.2026: T00–T11 DONE, T12–T36 TODO. Источник приемки — PRD, API, DATABASE, SECURITY, DESIGN, PROMPTS. Txx immutable identifiers. Оценки S (до 1–2 рабочих дней), M (2–5), L (5–10+) условные и уточняются после spike. Каждая задача должна содержать код, тесты, документацию, evidence и статус. Не начинать зависимую задачу при незакрытом обязательном контракте. Статусы TODO / IN_PROGRESS / BLOCKED / DONE. Релизные группы ROADMAP.md.
 
 ## R0 — Foundation
 | ID | Задача / размер | Depends | Deliverable и acceptance |
@@ -294,6 +294,12 @@
 
 ### T11 — execution status
 
+- **DONE** · Codex · 17.12.2026–18.12.2026. [Implementation](https://github.com/appleman9709/seo-soft/commit/b2cf7b4e973ef115f06985bb3ace6b60656e9a1a) · [CI 50245648011](https://github.com/appleman9709/seo-soft/actions/runs/50245648011) — checks and local-stack SUCCESS.
+- **Remote acceptance:** 379 checks, 103 integrations passed / 1 optional container recreation skipped, 16 Chromium tests passed. Local and published implementation trees match. No live provider calls, merge or deploy.
+- **Next:** T12 — OpenAI orchestrator (TODO; T03, T08 and T11 complete).
+
+#### T11 — история реализации
+
 - **IN_PROGRESS** · Codex · 17.12.2026. T09/T10 complete. First slice: scoped daily comparisons, weighted position, CTR by sums, missing/provisional coverage and RU/EN overview. Read-only RLS migration 0014, fixture isolation, API and generated client.
 - **Checks:** make check passed on rerun (366 tests), 46 focused integration tests, 1 Chromium GSC scenario, migrate and OpenAPI passed. Intermittent macOS process-group PermissionError recorded in [Plan §4.23](./Plan.md#423-t11--gsc-analytics-и-обзор). No live Google or remote CI.
 - 17.12.2026: T11 IN_PROGRESS — query/page reports, scoped keyset pagination, shared filters and observed-day coverage. Updated API, generated client and RU/EN overview. make check (366), 46 focused integrations and 1 Chromium GSC scenario passed. [Evidence](./Plan.md#423-t11--gsc-analytics-и-обзор).
@@ -302,7 +308,7 @@
 - 17.12.2026: T11 IN_PROGRESS — scoped project overview API and RU/EN dashboard with GSC totals, date coverage, comparison, daily trend, latest audit and open issue groups. make check (379), 54 focused integration tests and 2 Chromium scenarios passed. [Evidence](./Plan.md#423-t11--gsc-analytics-и-обзор).
 - **18.12.2026 — T11 IN_PROGRESS, Codex.** Local FR-03 acceptance passed. Added [combined overview regression](./tests/integration/test_gsc_overview.py) for two 28-day periods, audit issues and source isolation. Updated [API](./API.md) and [local instructions](./README.md).
 - **Checks:** make check 379 passed; dependency audit clean. Integration 102 passed / 1 optional container recreation skipped, plus the new overview test passed separately. Chromium 16 passed. Local dashboard API p95 62.8 ms over 50 sequential synthetic requests, not a production benchmark. [Evidence and limitations](./Plan.md#423-t11--gsc-analytics-и-обзор).
-- **Next:** T11 remote CI on the reviewed branch before DONE. T12 not started.
+- 18.12.2026: remote CI confirmed for b2cf7b4; see [Plan §4.23](./Plan.md#423-t11--gsc-analytics-и-обзор).
 
 ## R1 — MVP analytics
 | ID | Задача / размер | Depends | Deliverable и acceptance |
